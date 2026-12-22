@@ -66,6 +66,7 @@ namespace Aura
         private int aura;
         private bool isConnecting;
         private bool isConnected;
+        private bool joinRequested;
         private string currentChannel = "lui_trix";
 
         private void Awake()
@@ -218,6 +219,7 @@ namespace Aura
             }
             cancellation = new CancellationTokenSource();
             isConnecting = true;
+            joinRequested = false;
             SetStatus("Подключение к #" + currentChannel + "…");
             receiveTask = ConnectAndReceive(cancellation.Token);
         }
@@ -243,8 +245,7 @@ namespace Aura
                 await SendLine("PASS oauth:" + accessToken, token);
                 await SendLine("NICK " + twitchLogin, token);
                 await SendLine("CAP REQ :twitch.tv/tags twitch.tv/commands", token);
-                await SendLine("JOIN #" + currentChannel, token);
-                mainThreadQueue.Enqueue(() => SetStatus("Запрос на вход в #" + currentChannel + " отправлен. Жду подтверждение Twitch…"));
+                mainThreadQueue.Enqueue(() => SetStatus("Соединение установлено. Жду приветствие Twitch…"));
 
                 var buffer = new byte[4096];
                 var chars = new char[Encoding.UTF8.GetMaxCharCount(buffer.Length)];
@@ -297,12 +298,19 @@ namespace Aura
             }
 
             if (line.IndexOf(" 001 ", StringComparison.Ordinal) >= 0)
-                mainThreadQueue.Enqueue(() => SetStatus("Twitch авторизовал соединение. Ожидаю вход в чат…"));
+            {
+                mainThreadQueue.Enqueue(() => SetStatus("Twitch авторизовал соединение. Вхожу в #" + currentChannel + "…"));
+                if (!joinRequested)
+                {
+                    joinRequested = true;
+                    await SendLine("JOIN #" + currentChannel, token);
+                }
+            }
 
             if (line.IndexOf(" JOIN #" + currentChannel, StringComparison.OrdinalIgnoreCase) >= 0)
                 mainThreadQueue.Enqueue(() => { isConnecting = false; isConnected = true; SetStatus("Подключено к #" + currentChannel); });
 
-            if (line.IndexOf(" NOTICE ", StringComparison.Ordinal) >= 0 || line.IndexOf("Login authentication failed", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (line.IndexOf(" NOTICE ", StringComparison.Ordinal) >= 0 || line.IndexOf("Login authentication failed", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf(" 4", StringComparison.Ordinal) >= 0 || line.IndexOf(" 5", StringComparison.Ordinal) >= 0)
                 mainThreadQueue.Enqueue(() => { AppendChat("Twitch: " + line); SetStatus("Ответ Twitch: " + line); });
 
             if (line.IndexOf(" RECONNECT", StringComparison.Ordinal) >= 0)
@@ -311,11 +319,13 @@ namespace Aura
             var tags = ParseIrcTags(line);
             var marker = line.IndexOf(" PRIVMSG ", StringComparison.Ordinal);
             if (marker < 0) return;
-            var prefixStart = line.StartsWith("@", StringComparison.Ordinal) ? line.IndexOf(" :", StringComparison.Ordinal) + 2 : (line.StartsWith(":") ? 1 : 0);
-            var userStart = prefixStart > 1 ? prefixStart : 1;
-            var userEnd = line.IndexOf('!', userStart);
-            var bodyStart = line.IndexOf(" :", marker, StringComparison.Ordinal);
-            if (userEnd <= userStart || bodyStart < 0) return;
+            int prefixDelimiter = line.StartsWith("@", StringComparison.Ordinal)
+                ? line.IndexOf(" :", StringComparison.Ordinal)
+                : (line.StartsWith(":", StringComparison.Ordinal) ? 0 : -1);
+            var userStart = prefixDelimiter >= 0 ? prefixDelimiter + (prefixDelimiter == 0 ? 1 : 2) : -1;
+            var userEnd = userStart > 0 ? line.IndexOf('!', userStart) : -1;
+            var bodyStart = line.IndexOf(" :", marker + 9, StringComparison.Ordinal);
+            if (userStart < 0 || userEnd <= userStart || bodyStart < 0) return;
             var username = line.Substring(userStart, userEnd - userStart);
             var displayName = tags.ContainsKey("display-name") && !string.IsNullOrEmpty(tags["display-name"]) ? tags["display-name"] : username;
             var color = tags.ContainsKey("color") ? tags["color"] : "";
@@ -543,6 +553,7 @@ namespace Aura
             cancellation = null;
             isConnecting = false;
             isConnected = false;
+            joinRequested = false;
             SetStatus("Отключено");
         }
     }
