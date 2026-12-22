@@ -205,6 +205,12 @@ namespace Aura
         private Vector2 auraLabExpandedSize = new Vector2(980, 720);
         private readonly List<Image> auraLabTabImages = new List<Image>();
         private Text auraLabDetailText;
+        private GameObject wordArenaPanel;
+        private Text wordArenaStatsText;
+        private Image wordArenaAdvantageFill;
+        private int positiveWordWins;
+        private int negativeWordWins;
+        private GameObject auraLabResizeHandle;
         private Text chatMoodText;
         private readonly List<string> recentChatMessages = new List<string>();
         private int moodPositive, moodNegative, moodSarcasm, moodBoredom, moodHype, moodQuestions, moodCommands, moodGreetings, moodEmotes, moodStreamerPositive, moodStreamerNegative, moodToxicity;
@@ -439,6 +445,26 @@ namespace Aura
             chatScroll = scrollObject.GetComponent<ScrollRect>();
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(phrasesChatTabContent.transform, "F1 — скрыть/показать панели. Сбор ауры продолжится в фоне.", 11, FontStyle.Italic, new Vector2(16, -542), new Vector2(520, 20), TextAnchor.MiddleLeft);
+            MakeButton(phrasesChatTabContent.transform, "⚔  АРЕНА СЛОВ  →", new Vector2(372, -8), new Vector2(164, 30), () => { if (wordArenaPanel != null) wordArenaPanel.SetActive(true); RefreshWordArena(); });
+            wordArenaPanel = MakePanel(phrasesChatTabContent.transform, "Word Battle Arena", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.035f, 0.025f, 0.075f, 1f));
+            var arenaRect = wordArenaPanel.GetComponent<RectTransform>();
+            arenaRect.anchorMin = Vector2.zero; arenaRect.anchorMax = Vector2.one; arenaRect.offsetMin = Vector2.zero; arenaRect.offsetMax = Vector2.zero;
+            MakeButton(wordArenaPanel.transform, "←  НАЗАД К ФРАЗАМ", new Vector2(16, -10), new Vector2(190, 34), () => wordArenaPanel.SetActive(false));
+            var arenaTitle = MakeText(wordArenaPanel.transform, "⚔  АРЕНА БИТВЫ СЛОВ  ⚔", 22, FontStyle.Bold, new Vector2(18, -62), new Vector2(520, 42), TextAnchor.MiddleCenter);
+            arenaTitle.color = new Color(0.88f, 0.72f, 1f);
+            MakeText(wordArenaPanel.transform, "ДВА СЛОВА. ОДИН ЧАТ. КТО ЗАБЕРЁТ ПЕРЕВЕС?", 11, FontStyle.Bold, new Vector2(18, -105), new Vector2(520, 24), TextAnchor.MiddleCenter).color = new Color(0.62f, 0.54f, 0.78f);
+            MakeText(wordArenaPanel.transform, "✦ СТОРОНА ПЛЮС", 15, FontStyle.Bold, new Vector2(24, -155), new Vector2(220, 32), TextAnchor.MiddleCenter).color = new Color(0.35f, 0.9f, 0.62f);
+            MakeText(wordArenaPanel.transform, "☠ СТОРОНА МИНУС", 15, FontStyle.Bold, new Vector2(296, -155), new Vector2(220, 32), TextAnchor.MiddleCenter).color = new Color(1f, 0.35f, 0.48f);
+            wordArenaStatsText = MakeText(wordArenaPanel.transform, "", 16, FontStyle.Bold, new Vector2(24, -205), new Vector2(512, 160), TextAnchor.MiddleCenter);
+            var arenaTrack = MakePanel(wordArenaPanel.transform, "Arena Advantage Track", new Vector2(0, 1), new Vector2(0, 1), new Vector2(44, -390), new Vector2(472, 24), new Color(0.32f, 0.12f, 0.2f, 1f));
+            var arenaTrackRect = arenaTrack.GetComponent<RectTransform>();
+            arenaTrackRect.anchorMin = new Vector2(0, 1); arenaTrackRect.anchorMax = new Vector2(0, 1); arenaTrackRect.anchoredPosition = new Vector2(44, -390); arenaTrackRect.sizeDelta = new Vector2(472, 24);
+            var arenaFill = MakePanel(arenaTrack.transform, "Plus Advantage", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.25f, 0.82f, 0.52f, 1f));
+            var arenaFillRect = arenaFill.GetComponent<RectTransform>();
+            arenaFillRect.anchorMin = new Vector2(0, 0); arenaFillRect.anchorMax = new Vector2(0.5f, 1); arenaFillRect.offsetMin = Vector2.zero; arenaFillRect.offsetMax = Vector2.zero;
+            wordArenaAdvantageFill = arenaFill.GetComponent<Image>();
+            MakeText(wordArenaPanel.transform, "Победы считаются по срабатываниям настроенных фраз в Twitch-чате.", 12, FontStyle.Italic, new Vector2(28, -440), new Vector2(504, 48), TextAnchor.MiddleCenter).color = new Color(0.7f, 0.65f, 0.78f);
+            wordArenaPanel.SetActive(false);
 
             topPhrasesTabContent = CreateStatsTab("Top Phrases Tab Content", "ТОП-10 ЧАСТЫХ ФРАЗ", out topPhrasesText);
             topChattersTabContent = CreateStatsTab("Top Chatters Tab Content", "ТОП-10 АКТИВНЫХ ЧАТТЕРОВ", out topChattersText);
@@ -989,6 +1015,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void AddAura()
         {
             aura += 1;
+            positiveWordWins++;
+            RefreshWordArena();
             PlayerPrefs.SetInt(SaveKey, aura);
             PlayerPrefs.Save();
             RefreshAura();
@@ -1010,6 +1038,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void RemoveAura()
         {
             aura -= 1;
+            negativeWordWins++;
+            RefreshWordArena();
             PlayerPrefs.SetInt(SaveKey, aura);
             PlayerPrefs.Save();
             RefreshAura();
@@ -1478,12 +1508,15 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             detailRect.anchoredPosition = new Vector2(344, -8); detailRect.sizeDelta = new Vector2(-362, -16);
             MakeText(detailCard.transform, "АНАЛИТИКА  /  LIVE", 11, FontStyle.Bold, new Vector2(18, -12), new Vector2(500, 24), TextAnchor.MiddleLeft).color = new Color(0.64f, 0.52f, 0.88f);
             auraLabDetailText = MakeText(detailCard.transform, "", 16, FontStyle.Normal, new Vector2(18, -48), new Vector2(500, 520), TextAnchor.UpperLeft);
+            auraLabDetailText.rectTransform.anchorMin = new Vector2(0, 0); auraLabDetailText.rectTransform.anchorMax = new Vector2(1, 1);
+            auraLabDetailText.rectTransform.offsetMin = new Vector2(18, 14); auraLabDetailText.rectTransform.offsetMax = new Vector2(-18, -48);
             auraLabDetailText.horizontalOverflow = HorizontalWrapMode.Wrap;
             auraLabDetailText.verticalOverflow = VerticalWrapMode.Truncate;
             auraLabDetailText.resizeTextForBestFit = true;
             auraLabDetailText.resizeTextMinSize = 12; auraLabDetailText.resizeTextMaxSize = 16;
 
-            var resizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
+            auraLabResizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
+            var resizeHandle = auraLabResizeHandle;
             var resizeRect = resizeHandle.GetComponent<RectTransform>();
             resizeRect.anchorMin = new Vector2(1, 0); resizeRect.anchorMax = new Vector2(1, 0); resizeRect.pivot = new Vector2(1, 0);
             resizeRect.anchoredPosition = new Vector2(-12, 12);
@@ -1514,9 +1547,28 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             auraLabMinimized = minimized;
             if (auraLabBodyRect != null) auraLabBodyRect.gameObject.SetActive(!minimized);
+            if (auraLabResizeHandle != null) auraLabResizeHandle.SetActive(!minimized);
             if (auraLabWindowRect != null)
             {
                 auraLabWindowRect.sizeDelta = minimized ? new Vector2(auraLabExpandedSize.x, 62) : auraLabExpandedSize;
+            }
+        }
+
+        private void RefreshWordArena()
+        {
+            int total = positiveWordWins + negativeWordWins;
+            float plusShare = total == 0 ? 0.5f : (float)positiveWordWins / total;
+            if (wordArenaAdvantageFill != null)
+            {
+                var r = wordArenaAdvantageFill.rectTransform;
+                r.anchorMax = new Vector2(Mathf.Clamp(plusShare, 0.03f, 0.97f), 1f);
+            }
+            if (wordArenaStatsText != null)
+            {
+                string lead = positiveWordWins == negativeWordWins ? "НИЧЬЯ — АРЕНА НА РАВНЫХ" : positiveWordWins > negativeWordWins ? "ПЕРЕВЕС У СТОРОНЫ ПЛЮС ✦" : "ПЕРЕВЕС У СТОРОНЫ МИНУС ☠";
+                wordArenaStatsText.text = lead + "\n\n+ ФРАЗА: " + (string.IsNullOrEmpty(auraPhrase) ? "не задана" : auraPhrase) + "\nПОБЕД: " + positiveWordWins +
+                    "\n\n− ФРАЗА: " + (string.IsNullOrEmpty(auraRemovePhrase) ? "не задана" : auraRemovePhrase) + "\nПОБЕД: " + negativeWordWins +
+                    "\n\nПЕРЕВЕС: " + Math.Abs(positiveWordWins - negativeWordWins);
             }
         }
 
