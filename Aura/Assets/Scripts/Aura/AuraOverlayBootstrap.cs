@@ -209,6 +209,11 @@ namespace Aura
         private RectTransform auraLabDetailCardsRoot;
         private GameObject wordArenaPanel;
         private GameObject shameCornerPanel;
+        private GameObject goodCornerPanel;
+        private RectTransform goodCornerRowsRoot;
+        private readonly Dictionary<string, int> goodCornerCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> goodCornerNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<string>> goodCornerEvidence = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         private RectTransform shameCornerRowsRoot;
         private readonly Dictionary<string, string> shameReasons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> shameDisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1052,6 +1057,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             if (chatRowsRoot == null) return;
             RecordChatStats(displayName, message, userId);
+            AnalyzeGoodCorner(displayName, message);
             AnalyzeShameCorner(displayName, message, userId);
             var row = new GameObject("Chat Message", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(chatRowsRoot, false);
@@ -1288,10 +1294,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             string chatterKey = (displayName ?? "").Trim();
             if (!string.IsNullOrEmpty(chatterKey))
             {
-                int count;
-                chatterCounts.TryGetValue(chatterKey, out count);
-                chatterCounts[chatterKey] = count + 1;
-                if (!string.IsNullOrEmpty(userId)) chatterUserIds[chatterKey] = userId;
+                if (!IsBotNickname(chatterKey)) { int count; chatterCounts.TryGetValue(chatterKey, out count); chatterCounts[chatterKey] = count + 1; if (!string.IsNullOrEmpty(userId)) chatterUserIds[chatterKey] = userId; }
             }
 
             AnalyzeChatMood(message ?? "");
@@ -1368,7 +1371,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             if (topChattersRowsRoot == null) return;
             ClearStatsRows(topChattersRowsRoot);
-            var entries = GetTopEntries(chatterCounts);
+            var humanCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in chatterCounts) if (!IsBotNickname(pair.Key)) humanCounts[pair.Key] = pair.Value;
+            var entries = GetTopEntries(humanCounts);
             if (entries.Count == 0) { CreateEmptyStatsRow(topChattersRowsRoot, "Пока нет данных. Статистика появится после сообщений в чате."); return; }
 
             for (int i = 0; i < entries.Count; i++)
@@ -1883,6 +1888,13 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         }
 
 
+        private static bool IsBotNickname(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return false;
+            string n = name.Trim();
+            return n.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("streamelements", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("moobot", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         private void BuildShameCorner(Transform parent)
         {
             shameCornerPanel = MakePanel(parent, "УГОЛ ПОЗОРА", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 680), new Color(0.045f, 0.025f, 0.065f, 1f));
@@ -1892,9 +1904,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var heading = MakeText(header.transform, "☠  УГОЛ ПОЗОРА", 25, FontStyle.Bold, new Vector2(22, -8), new Vector2(560, 38), TextAnchor.MiddleLeft);
             heading.color = new Color(1f, 0.66f, 0.72f);
             MakeText(header.transform, "Лёгкие нарушения чата · шуточная доска · не бан-лист", 12, FontStyle.Italic, new Vector2(24, -43), new Vector2(650, 22), TextAnchor.MiddleLeft).color = new Color(0.82f, 0.68f, 0.74f);
-            MakeButton(header.transform, "ОЧИСТИТЬ УГОЛ", new Vector2(610, -14), new Vector2(112, 38), ClearShameCorner);
-            MakeButton(header.transform, "СБРОС ВСЕГО", new Vector2(730, -14), new Vector2(92, 38), ShowResetAllConfirmation);
-            MakeButton(header.transform, "×", new Vector2(830, -12), new Vector2(48, 42), ToggleShameCorner);
+            MakeButton(header.transform, "ДОБРО", new Vector2(570, -14), new Vector2(76, 38), ToggleGoodCorner);
+            MakeButton(header.transform, "ОЧИСТИТЬ", new Vector2(650, -14), new Vector2(82, 38), ClearShameCorner);
+            MakeButton(header.transform, "СБРОС", new Vector2(736, -14), new Vector2(70, 38), ShowResetAllConfirmation);
+            MakeButton(header.transform, "×", new Vector2(824, -12), new Vector2(48, 42), ToggleShameCorner);
             var listObject = new GameObject("Shame Scroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
             listObject.transform.SetParent(shameCornerPanel.transform, false);
             var listRect = listObject.GetComponent<RectTransform>();
@@ -1915,7 +1928,41 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(shameCornerPanel.transform, "Причины формируются по повторяющимся сигналам: ссылки, флуд, однотипные сообщения и провокации. Ошибочные срабатывания возможны.", 11, FontStyle.Italic, new Vector2(20, 14), new Vector2(850, 34), TextAnchor.MiddleLeft).color = new Color(0.70f, 0.62f, 0.73f);
             shameCornerPanel.SetActive(false);
+            BuildGoodCorner(parent);
             RefreshShameCorner();
+        }
+
+        private void BuildGoodCorner(Transform parent)
+        {
+            goodCornerPanel = MakePanel(parent, "УГОЛ ДОБРА И ПОЗИТИВА", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 680), new Color(0.035f, 0.065f, 0.075f, 1f));
+            var header = MakePanel(goodCornerPanel.transform, "Good Header", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 76), new Color(0.055f, 0.20f, 0.15f, 1f));
+            MakeText(header.transform, "♡  УГОЛ ДОБРА И ПОЗИТИВА", 24, FontStyle.Bold, new Vector2(22, -8), new Vector2(650, 38), TextAnchor.MiddleLeft).color = new Color(0.62f, 1f, 0.78f);
+            MakeText(header.transform, "Благодарность, поддержка и добрые слова чата", 12, FontStyle.Italic, new Vector2(24, -43), new Vector2(650, 22), TextAnchor.MiddleLeft).color = new Color(0.70f, 0.88f, 0.78f);
+            MakeButton(header.transform, "×", new Vector2(830, -12), new Vector2(48, 42), ToggleGoodCorner);
+            var list = new GameObject("Good Scroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect)); list.transform.SetParent(goodCornerPanel.transform, false);
+            var rect = list.GetComponent<RectTransform>(); rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = new Vector2(18, 18); rect.offsetMax = new Vector2(-18, -92);
+            list.GetComponent<Image>().color = new Color(0.045f, 0.085f, 0.075f, 1f);
+            var content = new GameObject("Good Entries", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter)); content.transform.SetParent(list.transform, false);
+            goodCornerRowsRoot = content.GetComponent<RectTransform>(); goodCornerRowsRoot.anchorMin = new Vector2(0, 1); goodCornerRowsRoot.anchorMax = new Vector2(1, 1); goodCornerRowsRoot.pivot = new Vector2(0.5f, 1); goodCornerRowsRoot.sizeDelta = Vector2.zero;
+            var layout = content.GetComponent<VerticalLayoutGroup>(); layout.padding = new RectOffset(10, 10, 10, 10); layout.spacing = 8; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = list.GetComponent<ScrollRect>(); scroll.viewport = rect; scroll.content = goodCornerRowsRoot; scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
+            MakeText(goodCornerPanel.transform, "Здесь сохраняются добрые сообщения. Это не рейтинг людей — только заметки поддержки.", 11, FontStyle.Italic, new Vector2(20, 14), new Vector2(850, 34), TextAnchor.MiddleLeft).color = new Color(0.65f, 0.82f, 0.72f);
+            goodCornerPanel.SetActive(false); RefreshGoodCorner();
+        }
+        private void ToggleGoodCorner() { if (goodCornerPanel == null) return; bool show = !goodCornerPanel.activeSelf; goodCornerPanel.SetActive(show); if (show) { goodCornerPanel.transform.SetAsLastSibling(); RefreshGoodCorner(); } }
+        private void RefreshGoodCorner()
+        {
+            if (goodCornerRowsRoot == null) return; ClearStatsRows(goodCornerRowsRoot);
+            var keys = new List<string>(goodCornerCounts.Keys); keys.Sort((a,b) => goodCornerCounts[b].CompareTo(goodCornerCounts[a]));
+            if (keys.Count == 0) { CreateEmptyStatsRow(goodCornerRowsRoot, "Пока нет добрых сообщений."); return; }
+            for (int i=0;i<keys.Count;i++) { string key=keys[i]; var card=CreateStatsRow(goodCornerRowsRoot,"Good "+i,i,76); var name=MakeText(card.transform,goodCornerNames[key],14,FontStyle.Bold,new Vector2(12,-5),new Vector2(300,24),TextAnchor.MiddleLeft); name.color=new Color(0.62f,1f,0.78f); List<string> evidence; string latest=goodCornerEvidence.TryGetValue(key,out evidence)&&evidence.Count>0?evidence[evidence.Count-1]:"Поддержка сообщества"; var msg=MakeText(card.transform,latest,12,FontStyle.Normal,new Vector2(12,-31),new Vector2(820,40),TextAnchor.UpperLeft); msg.horizontalOverflow=HorizontalWrapMode.Wrap; msg.verticalOverflow=VerticalWrapMode.Truncate; }
+        }
+        private void AnalyzeGoodCorner(string displayName, string message)
+        {
+            string value=(message??"").Trim(); string lower=value.ToLowerInvariant(); if(value.Length==0||IsBotNickname(displayName)) return;
+            if(!ContainsAny(lower,new[]{"спасибо","благодар","ценю тебя","ты лучший","ты лучшая","ты классный","ты классная","поддерживаю","люблю твои","твои эфиры","респект","молодец","красава","обожаю","вдохновляешь","удачи","верю в тебя","держись","❤️","❤","♥","💚","💜"})) return;
+            string key=(displayName??"").Trim(); if(key.Length==0)return; int count; goodCornerCounts.TryGetValue(key,out count); goodCornerCounts[key]=count+1; goodCornerNames[key]=key; List<string> list; if(!goodCornerEvidence.TryGetValue(key,out list)){list=new List<string>();goodCornerEvidence[key]=list;} list.Add(DateTime.Now.ToString("HH:mm:ss")+" · "+value); if(list.Count>20)list.RemoveAt(0); RefreshGoodCorner();
         }
 
         private void ToggleShameCorner()
@@ -1943,7 +1990,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 repeatedUserMessages.TryGetValue(key, out repeats);
             else repeatedUserMessages[key] = 0;
             repeats++; lastUserMessages[key] = value; repeatedUserMessages[key] = repeats;
-            if (repeats >= 3) return "spam";
+            bool is42Only = System.Text.RegularExpressions.Regex.IsMatch(value, @"^42(?:\s+42)*$");
+            if (is42Only && repeats >= 4) return "spam";
+            if (!is42Only && repeats >= 3) return "spam";
             int letters = 0, upper = 0;
             for (int i = 0; i < value.Length; i++) if (char.IsLetter(value[i])) { letters++; if (char.IsUpper(value[i])) upper++; }
             if (letters >= 10 && upper >= 8 && upper / (float)letters >= 0.78f) return "caps";
