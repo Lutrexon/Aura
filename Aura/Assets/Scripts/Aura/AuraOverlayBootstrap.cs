@@ -49,7 +49,7 @@ namespace Aura
         private const string AuraPhraseKey = "Aura.TriggerPhrase";
         private const string AuraRemovePhraseKey = "Aura.RemoveTriggerPhrase";
 
-        private static readonly string[] RankAdjectives = { "Новичок", "Чатовый", "Эфирный", "Клипнутый", "Рейдовый", "Подписочный", "Донатный", "Мемный", "Неоновый", "Космический" };
+        private static readonly string[] RankAdjectives = { "Чатовый", "Эфирный", "Клипнутый", "Рейдовый", "Подписочный", "Донатный", "Мемный", "Неоновый", "Галактический", "Легендарный" };
         private static readonly string[] RankRealms = { "стрима", "Twitch", "чата", "эфира", "сабпоезда", "рейда", "клип-цеха", "донатной башни", "мемной империи", "онлайн-вселенной" };
         private static readonly string[] RankTitles = {
             "зритель", "чаттер", "первый фолловер", "охотник за клипами", "собиратель эмотов", "повелитель !команд", "мастер приветствий", "легенда чата", "мемный двигатель", "генератор хайпа",
@@ -65,10 +65,23 @@ namespace Aura
         };
         private static string GetAuraRankName(int rank)
         {
+            string[] early = {
+                "Новичок — первый фолловер",
+                "Чаттер",
+                "Охотник за клипами",
+                "Собиратель эмотов",
+                "Повелитель !команд",
+                "Мастер приветствий",
+                "Завсегдатай эфира",
+                "Голос чата",
+                "Создатель мемов",
+                "Зажигатель хайпа"
+            };
+            if (rank >= 1 && rank <= early.Length) return early[rank - 1];
             int index = Mathf.Clamp(rank - 1, 0, 9999);
             int prefixIndex = index / 100;
             int titleIndex = index % 100;
-            return RankAdjectives[prefixIndex / 10] + " " + RankRealms[prefixIndex % 10] + " — " + RankTitles[titleIndex];
+            return RankAdjectives[prefixIndex / 10] + " " + RankRealms[prefixIndex % 10] + " — " + RankTitles[titleIndex] + " · ступень " + rank.ToString("00000");
         }
         private static string BuildAuraRankList()
         {
@@ -100,8 +113,6 @@ namespace Aura
         private Text auraStageText;
         private Text auraProgressText;
         private Image auraProgressFill;
-        private Coroutine auraProgressAnimation;
-        private float displayedAuraProgress;
         private RectTransform auraCounterTransform;
         private Vector3 auraCounterRestScale = Vector3.one;
         private Coroutine auraAnimation;
@@ -118,13 +129,6 @@ namespace Aura
         private readonly Dictionary<string, List<Image>> avatarTargets = new Dictionary<string, List<Image>>();
         private readonly HashSet<string> avatarRequests = new HashSet<string>();
         private readonly Dictionary<string, float> avatarRetryAfter = new Dictionary<string, float>();
-        private Text achievementText;
-        private ScrollRect rankScroll;
-        private Text rankListText;
-        private RectTransform rankListTextRect;
-        private const int RankListLineCount = 10008;
-        private const int RankListWindowLines = 24;
-        private const float RankListLineHeight = 18f;
         private int aura;
         private bool isConnecting;
         private bool isConnected;
@@ -246,7 +250,7 @@ namespace Aura
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
-            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · ТВОЙ ПРОГРЕСС", 14, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
+undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · ТВОЙ ПРОГРЕСС", 14, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
             var progressBackground = new GameObject("Aura XP Bar Background", typeof(RectTransform), typeof(Image));
             progressBackground.transform.SetParent(evolutionPanel.transform, false);
             var progressBackgroundRect = progressBackground.GetComponent<RectTransform>();
@@ -262,34 +266,6 @@ namespace Aura
             auraProgressFill.type = Image.Type.Filled; auraProgressFill.fillMethod = Image.FillMethod.Horizontal; auraProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             auraProgressFill.fillAmount = 0f; auraProgressFill.color = new Color(0.45f, 0.22f, 1f, 1f);
             auraProgressText = MakeText(evolutionPanel.transform, "0 / 10 XP до следующего ранга", 12, FontStyle.Bold, new Vector2(18, -304), new Vector2(484, 22), TextAnchor.MiddleCenter);
-            var rankScrollObject = new GameObject("Aura Rank Scroll", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
-            rankScrollObject.transform.SetParent(evolutionPanel.transform, false);
-            var rankViewport = rankScrollObject.GetComponent<RectTransform>();
-            rankViewport.anchorMin = new Vector2(0, 1); rankViewport.anchorMax = new Vector2(0, 1); rankViewport.pivot = new Vector2(0, 1);
-            rankViewport.anchoredPosition = new Vector2(18, -334); rankViewport.sizeDelta = new Vector2(484, 288);
-            rankScrollObject.GetComponent<Image>().color = new Color(0.06f, 0.045f, 0.11f, 0.9f);
-            rankScrollObject.GetComponent<Mask>().showMaskGraphic = false;
-            var rankContent = new GameObject("Aura Rank List", typeof(RectTransform));
-            rankContent.transform.SetParent(rankScrollObject.transform, false);
-            var rankContentRect = rankContent.GetComponent<RectTransform>();
-            rankContentRect.anchorMin = new Vector2(0, 1); rankContentRect.anchorMax = new Vector2(1, 1); rankContentRect.pivot = new Vector2(0.5f, 1);
-            rankContentRect.anchoredPosition = Vector2.zero; rankContentRect.sizeDelta = new Vector2(0, RankListLineCount * RankListLineHeight);
-            var rankTextObject = new GameObject("Visible Rank Lines", typeof(RectTransform), typeof(Text));
-            rankTextObject.transform.SetParent(rankContent.transform, false);
-            rankListTextRect = rankTextObject.GetComponent<RectTransform>();
-            rankListTextRect.anchorMin = new Vector2(0, 1); rankListTextRect.anchorMax = new Vector2(1, 1); rankListTextRect.pivot = new Vector2(0.5f, 1);
-            rankListTextRect.sizeDelta = new Vector2(0, RankListWindowLines * RankListLineHeight);
-            rankListText = rankTextObject.GetComponent<Text>();
-            rankListText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            rankListText.fontSize = 13; rankListText.lineSpacing = 1.15f; rankListText.alignment = TextAnchor.UpperLeft;
-            rankListText.color = new Color(0.88f, 0.84f, 1f); rankListText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            rankListText.verticalOverflow = VerticalWrapMode.Overflow; rankListText.supportRichText = false;
-            rankScroll = rankScrollObject.GetComponent<ScrollRect>();
-            rankScroll.content = rankContentRect; rankScroll.viewport = rankViewport; rankScroll.horizontal = false; rankScroll.vertical = true;
-            rankScroll.movementType = ScrollRect.MovementType.Clamped;
-            rankScroll.onValueChanged.AddListener(_ => RefreshRankListWindow());
-            RefreshRankListWindow();
-
             auraNoticeText = MakeText(canvasObject.transform, "", 30, FontStyle.Bold, Vector2.zero, new Vector2(700, 70), TextAnchor.MiddleCenter);
             auraNoticeText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             auraNoticeText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
@@ -799,11 +775,9 @@ namespace Aura
             PlayerPrefs.SetInt(SaveKey, aura);
             PlayerPrefs.Save();
             RefreshAura();
-            ShowAuraNotice(true);
             if (aura > 0 && GetRankForXp(aura) > GetRankForXp(aura - 1))
             {
-                achievementText.text = "Новый ранг: " + GetRankForXp(aura) + " · " + GetAuraRankName(GetRankForXp(aura));
-                SetStatus("Новое достижение разблокировано!");
+                SetStatus("Новый ранг: " + GetAuraRankName(GetRankForXp(aura)));
             }
         }
 
@@ -816,7 +790,7 @@ namespace Aura
             if (auraAnimation != null) StopCoroutine(auraAnimation);
             auraAnimation = null;
             if (auraNoticeText != null) auraNoticeText.gameObject.SetActive(false);
-            if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
+            if (auraCounterTransform != null) auraCounterTransform.localScale = Vector3.one;
             SetStatus("Аура сброшена до 0.");
         }
 
@@ -826,53 +800,6 @@ namespace Aura
             PlayerPrefs.SetInt(SaveKey, aura);
             PlayerPrefs.Save();
             RefreshAura();
-            ShowAuraNotice(false);
-        }
-
-        private void ShowAuraNotice(bool gained)
-        {
-            if (auraNoticeText == null) return;
-            if (auraAnimation != null)
-            {
-                StopCoroutine(auraAnimation);
-                if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
-            }
-            auraAnimation = StartCoroutine(AnimateAuraChange(gained));
-        }
-
-        private IEnumerator AnimateAuraChange(bool gained)
-        {
-            auraNoticeText.gameObject.SetActive(true);
-            auraNoticeText.text = gained ? "▲ Ты получил ауру!" : "▼ Ты потерял ауру!";
-            auraNoticeText.color = gained ? new Color(0.25f, 1f, 0.38f, 1f) : new Color(1f, 0.24f, 0.28f, 1f);
-            var notice = auraNoticeText.rectTransform;
-            var counter = auraCounterTransform;
-            Vector3 counterBase = auraCounterRestScale;
-            notice.localScale = Vector3.one * 0.65f;
-            notice.anchoredPosition = new Vector2(0, -18);
-            float elapsed = 0f;
-            const float duration = 1.15f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float spring = 1f + Mathf.Sin(t * Mathf.PI * 3f) * (1f - t) * 0.28f;
-                notice.localScale = Vector3.one * (0.65f + 0.35f * Mathf.Sin(Mathf.Clamp01(t * 1.8f) * Mathf.PI * 0.5f)) * spring;
-                notice.anchoredPosition = new Vector2(0, -18 + (gained ? 54f : 22f) * t);
-                auraNoticeText.color = new Color(auraNoticeText.color.r, auraNoticeText.color.g, auraNoticeText.color.b, 1f - t * t);
-                if (counter != null)
-                {
-                    float attack = gained ? 1.18f : 1.10f;
-                    float kick = Mathf.Sin(Mathf.Clamp01(t * 2.4f) * Mathf.PI * 0.5f);
-                    float recoil = Mathf.Exp(-8f * Mathf.Clamp01((t - 0.35f) / 0.65f)) * Mathf.Cos(t * 20f);
-                    float pulse = 1f + (attack - 1f) * kick + 0.035f * recoil;
-                    counter.localScale = counterBase * pulse;
-                }
-                yield return null;
-            }
-            if (counter != null) counter.localScale = counterBase;
-            auraNoticeText.gameObject.SetActive(false);
-            auraAnimation = null;
         }
 
         private void AppendChat(string line)
@@ -881,29 +808,6 @@ namespace Aura
             var lines = (chatText.text + (chatText.text.Length == 0 ? "" : "\n") + line).Split('\n');
             var start = Math.Max(0, lines.Length - 14);
             chatText.text = string.Join("\n", lines, start, lines.Length - start);
-        }
-
-        private void RefreshRankListWindow()
-        {
-            if (rankScroll == null || rankListText == null || rankListTextRect == null) return;
-            int maxStart = Mathf.Max(0, RankListLineCount - RankListWindowLines);
-            int start = Mathf.Clamp(Mathf.RoundToInt((1f - rankScroll.verticalNormalizedPosition) * maxStart), 0, maxStart);
-            var lines = new StringBuilder();
-            int end = Mathf.Min(RankListLineCount, start + RankListWindowLines);
-            for (int line = start; line < end; line++)
-            {
-                if (line == 0) lines.AppendLine("ОТРИЦАТЕЛЬНАЯ АУРА — 5 СТЕПЕНЕЙ СТРИМЕРСКОГО ПОЗОРА");
-                else if (line >= 1 && line <= 5)
-                {
-                    string[] negativeRanks = { "−1  🤡 Опозорившийся в чате", "−5  🥴 Посмешище чата", "−10 💀 Кринж эфира", "−25 🗑️ Позор стримерского сообщества", "−50 ☠️ Легендарный провал трансляции" };
-                    lines.AppendLine(negativeRanks[line - 1]);
-                }
-                else if (line == 6) lines.AppendLine();
-                else if (line == 7) lines.AppendLine("ПОЛОЖИТЕЛЬНАЯ АУРА — 10 000 РАНГОВ СТРИМЕРА");
-                else lines.AppendLine((line - 7).ToString("00000") + "  " + GetAuraRankName(line - 7));
-            }
-            rankListText.text = lines.ToString();
-            rankListTextRect.anchoredPosition = new Vector2(0, -start * RankListLineHeight);
         }
 
         // Rank 1 starts at 0 XP. The next rank costs 10 XP more each time:
@@ -921,36 +825,10 @@ namespace Aura
             return Mathf.Clamp((int)Math.Floor(rank), 1, 10000);
         }
 
-        private void AnimateAuraProgress(float target)
-        {
-            if (auraProgressFill == null) return;
-            if (auraProgressAnimation != null) StopCoroutine(auraProgressAnimation);
-            auraProgressAnimation = StartCoroutine(AnimateAuraProgressRoutine(target));
-        }
-
-        private IEnumerator AnimateAuraProgressRoutine(float target)
-        {
-            float start = displayedAuraProgress;
-            float elapsed = 0f;
-            const float duration = 0.45f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float eased = 1f - Mathf.Pow(1f - t, 3f);
-                displayedAuraProgress = Mathf.Lerp(start, target, eased);
-                auraProgressFill.fillAmount = displayedAuraProgress;
-                yield return null;
-            }
-            displayedAuraProgress = target;
-            auraProgressFill.fillAmount = target;
-            auraProgressAnimation = null;
-        }
-
         private void RefreshAura()
         {
-            if (auraText != null) auraText.text = "ОПЫТ АУРЫ: " + aura.ToString("N0") + " XP";
-            auraCounterRestScale = Vector3.one * Mathf.Lerp(1f, 1.12f, Mathf.Clamp01(Mathf.Abs(aura) / 150f));
+            if (auraText != null) auraText.text = "АУРА: " + aura.ToString("N0") + " XP";
+            auraCounterRestScale = Vector3.one;
             if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
             if (auraStageText == null) return;
 
@@ -962,7 +840,7 @@ namespace Aura
                 else if (aura <= -5) auraStageText.text = "🥴 Посмешище чата\\nОтрицательная аура";
                 else auraStageText.text = "🤡 Опозорившийся\\nОтрицательная аура";
                 if (auraProgressText != null) auraProgressText.text = "Вернись в плюс: " + aura + " XP";
-                AnimateAuraProgress(0f);
+                if (auraProgressFill != null) auraProgressFill.fillAmount = 0f;
                 return;
             }
 
@@ -976,7 +854,7 @@ namespace Aura
             if (auraProgressText != null)
                 auraProgressText.text = rank >= 10000 ? "МАКСИМАЛЬНЫЙ РАНГ · " + aura.ToString("N0") + " XP" :
                     earnedThisRank.ToString("N0") + " / " + neededThisRank.ToString("N0") + " XP до ранга " + (rank + 1).ToString("N0");
-            AnimateAuraProgress(progress);
+            if (auraProgressFill != null) auraProgressFill.fillAmount = progress;
         }
 
         private void SetStatus(string value)
