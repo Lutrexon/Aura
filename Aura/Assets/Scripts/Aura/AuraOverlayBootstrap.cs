@@ -557,7 +557,7 @@ namespace Aura
             MakeButton(connectionTabContent.transform, "Подключить", new Vector2(396, -86), new Vector2(148, 42), StartChat);
             MakeButton(connectionTabContent.transform, "Стоп", new Vector2(396, -136), new Vector2(148, 36), StopChat);
             MakeButton(connectionTabContent.transform, "▾  ИСТОРИЯ КАНАЛОВ", new Vector2(16, -136), new Vector2(370, 36), ToggleChannelHistory);
-            MakeText(connectionTabContent.transform, "Ранее введённые ссылки сохраняются автоматически.", 12, FontStyle.Italic, new Vector2(16, -180), new Vector2(520, 24), TextAnchor.MiddleLeft);
+            MakeText(connectionTabContent.transform, "Вводи ник стримера — он сохранится после подключения.", 12, FontStyle.Italic, new Vector2(16, -180), new Vector2(520, 24), TextAnchor.MiddleLeft);
 
             phrasesChatTabContent = new GameObject("Phrases And Chat Tab Content", typeof(RectTransform));
             phrasesChatTabContent.transform.SetParent(panel.transform, false);
@@ -817,7 +817,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }
 
             // Keep a reusable history of previously entered Twitch chat links/channels.
-            SaveChannelToHistory(channelInput != null ? channelInput.text.Trim() : requestedChannel);
+            SaveChannelToHistory(requestedChannel);
             // Save the exact input, so the last selected channel is restored on next launch.
             PlayerPrefs.SetString(ChannelKey, channelInput != null ? channelInput.text.Trim() : DefaultChannelUrl);
             auraPhrase = auraPhraseInput != null ? auraPhraseInput.text.Trim() : auraPhrase;
@@ -845,7 +845,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             string[] entries = raw.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (string entry in entries)
             {
-                string value = entry.Trim();
+                string value;
+                if (!TryGetChannel(entry.Trim(), out value)) continue;
                 if (!string.IsNullOrEmpty(value) && !result.Contains(value)) result.Add(value);
             }
             return result;
