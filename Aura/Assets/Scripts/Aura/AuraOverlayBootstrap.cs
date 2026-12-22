@@ -120,7 +120,7 @@ namespace Aura
             rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = position; rt.sizeDelta = dimensions;
             var text = go.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value; text.fontSize = size; text.fontStyle = style;
             text.alignment = alignment; text.color = Color.white;
             return text;
