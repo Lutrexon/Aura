@@ -1061,7 +1061,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 phraseText.rectTransform.offsetMin = new Vector2(68, 4); phraseText.rectTransform.offsetMax = new Vector2(-105, -4);
                 phraseText.horizontalOverflow = HorizontalWrapMode.Wrap; phraseText.verticalOverflow = VerticalWrapMode.Truncate;
                 phraseText.resizeTextForBestFit = true; phraseText.resizeTextMinSize = 10; phraseText.resizeTextMaxSize = 13;
-                var count = MakeText(row.transform, entries[i].Value + " сообщ.", 11, FontStyle.Bold, Vector2.zero, new Vector2(92, 40), TextAnchor.MiddleRight);
+                var count = MakeText(row.transform, MessageCount(entries[i].Value), 11, FontStyle.Bold, Vector2.zero, new Vector2(92, 40), TextAnchor.MiddleRight);
                 count.rectTransform.anchorMin = new Vector2(1, 0.5f); count.rectTransform.anchorMax = new Vector2(1, 0.5f); count.rectTransform.pivot = new Vector2(1, 0.5f); count.rectTransform.anchoredPosition = new Vector2(-10, 0);
                 count.color = new Color(0.78f, 0.7f, 1f);
             }
