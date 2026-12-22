@@ -168,12 +168,19 @@ namespace Aura
             }
 
             if (auraProgressFill != null)
-                float nextFill = Mathf.MoveTowards(auraProgressFill.fillAmount, auraProgressTarget, Time.unscaledDeltaTime * 1.35f);
+            {
+                float nextFill = Mathf.MoveTowards(
+                    auraProgressFill.fillAmount,
+                    auraProgressTarget,
+                    Time.unscaledDeltaTime * 1.35f
+                );
+
                 if (!Mathf.Approximately(auraProgressFill.fillAmount, nextFill))
                 {
                     auraProgressFill.fillAmount = nextFill;
                     auraProgressFill.SetVerticesDirty();
                 }
+            }
 
             while (mainThreadQueue.TryDequeue(out var action))
                 action?.Invoke();
