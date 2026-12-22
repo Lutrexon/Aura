@@ -2390,9 +2390,22 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             return ContainsAny(lower, new[] { "спасибо", "благодар", "ценю тебя", "ты лучший", "ты лучшая", "ты классный", "ты классная", "ты добрый", "ты добрая", "ты честный", "ты честная", "искренн", "поддерживаю", "люблю твои", "твои видео", "твои эфиры", "помогаешь", "помогают отвлечься", "приятно смотреть", "респект", "молодец", "красава", "♥", "❤", "❤️", "обожаю", "вдохновляешь" });
         }
 
+        private bool IsTopThreePhrase(string value)
+        {
+            string normalized = System.Text.RegularExpressions.Regex.Replace((value ?? "").Trim(), @"\s+", " ");
+            if (normalized.Length == 0) return false;
+            string phraseKey = normalized.ToLowerInvariant();
+            var top = GetTopEntries(phraseCounts);
+            for (int i = 0; i < top.Count && i < 3; i++)
+                if (string.Equals(top[i].Key, phraseKey, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         private string DetectShameCategory(string name, string value, string lower, string key)
         {
             if (!string.IsNullOrEmpty(name) && name.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0) return null;
+            // Top-three full chat phrases are community support, not spam.
+            bool isTopThreeSupportPhrase = IsTopThreePhrase(value);
             // A long, coherent or supportive message is not misconduct by itself.
             if (value.Length >= 420 && IsClearlyPositiveMessage(lower)) return null;
             bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
@@ -2404,8 +2417,11 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             repeats++; lastUserMessages[key] = value; repeatedUserMessages[key] = repeats;
             bool is42Only = System.Text.RegularExpressions.Regex.IsMatch(value, @"^42(?:\s+42)*$");
             int repeated42Tokens = is42Only ? System.Text.RegularExpressions.Regex.Matches(value, @"(?<!\S)42(?!\S)").Count : 0;
-            if (is42Only && (repeated42Tokens >= 4 || repeats >= 4)) return "spam";
-            if (!is42Only && repeats >= 3) return "spam";
+            if (!isTopThreeSupportPhrase)
+            {
+                if (is42Only && (repeated42Tokens >= 4 || repeats >= 4)) return "spam";
+                if (!is42Only && repeats >= 3) return "spam";
+            }
             int letters = 0, upper = 0;
             for (int i = 0; i < value.Length; i++) if (char.IsLetter(value[i])) { letters++; if (char.IsUpper(value[i])) upper++; }
             if (letters >= 10 && upper >= 8 && upper / (float)letters >= 0.78f) return "caps";
