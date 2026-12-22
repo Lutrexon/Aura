@@ -213,6 +213,7 @@ namespace Aura
         private readonly Dictionary<string, string> shameDisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> shameUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> shameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> shameCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> lastUserMessages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> repeatedUserMessages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private GameObject wordArenaEntryButton;
@@ -1862,6 +1863,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             int count;
             shameCounts.TryGetValue(key, out count);
             shameCounts[key] = count + 1;
+            shameCategories[key] = category;
             shameReasons[key] = BuildShameReason(category, value, key + count);
             RefreshShameCorner();
         }
