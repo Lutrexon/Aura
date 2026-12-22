@@ -884,7 +884,12 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
         private void SetStatus(string value)
         {
-            if (statusText != null) statusText.text = string.IsNullOrEmpty(value) ? "" : (value.Length > 72 ? value.Substring(0, 69) + "…" : value);
+            if (statusText != null)
+            {
+                string response = string.IsNullOrEmpty(value) ? "нет ответа" : value;
+                if (!response.StartsWith("Ответ Twitch:", StringComparison.OrdinalIgnoreCase)) response = "Ответ Twitch: " + response;
+                statusText.text = response.Length > 180 ? response.Substring(0, 177) + "…" : response;
+            }
         }
 
         private void StopChat()
