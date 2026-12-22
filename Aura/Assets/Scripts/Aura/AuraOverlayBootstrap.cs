@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
+using System.Net;
+using System.Security.Cryptography;
+using System.Collections.Generic;
+using UnityEngine.Networking;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +40,10 @@ namespace Aura
         private const string SaveKey = "Aura.Total";
         private const string DefaultChannelUrl = "https://www.twitch.tv/popout/lui_trix/chat?popout=";
         private const string TwitchWebSocketUrl = "wss://irc-ws.chat.twitch.tv:443";
+        private const string TwitchClientId = "ew9j2rbmn2z50313b6nue0veqaw679";
+        private const string RedirectUri = "http://localhost:3000/";
+        private const string AccessTokenKey = "Aura.Twitch.AccessToken";
+        private const string LoginKey = "Aura.Twitch.Login";
 
         private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
         private ClientWebSocket socket;
@@ -44,6 +52,9 @@ namespace Aura
         private Canvas canvas;
         private GameObject panel;
         private InputField channelInput;
+        private string accessToken;
+        private string twitchLogin;
+        private bool authInProgress;
         private Text statusText;
         private Text auraText;
         private Text chatText;
@@ -58,7 +69,9 @@ namespace Aura
             aura = PlayerPrefs.GetInt(SaveKey, 0);
             BuildUi();
             RefreshAura();
-            SetStatus("Отключено");
+            accessToken = PlayerPrefs.GetString(AccessTokenKey, "");
+            twitchLogin = PlayerPrefs.GetString(LoginKey, "");
+            SetStatus(string.IsNullOrEmpty(accessToken) ? "Нужно войти через Twitch" : "Twitch: " + twitchLogin + " (токен сохранён)");
         }
 
         private void Update()
@@ -93,12 +106,15 @@ namespace Aura
 
             auraText = MakeText(panel.transform, "Аура: 0", 25, FontStyle.Bold, new Vector2(16, -64), new Vector2(520, 42), TextAnchor.MiddleLeft);
             statusText = MakeText(panel.transform, "Отключено", 15, FontStyle.Normal, new Vector2(16, -108), new Vector2(520, 28), TextAnchor.MiddleLeft);
-            channelInput = MakeInput(panel.transform, DefaultChannelUrl, new Vector2(16, -146), new Vector2(370, 42));
-            MakeButton(panel.transform, "Старт", new Vector2(396, -146), new Vector2(148, 42), StartChat);
-            MakeButton(panel.transform, "Стоп", new Vector2(396, -194), new Vector2(148, 36), StopChat);
-            achievementText = MakeText(panel.transform, "", 18, FontStyle.Bold, new Vector2(16, -198), new Vector2(360, 40), TextAnchor.MiddleLeft);
-            MakeText(panel.transform, "Сообщения Twitch", 17, FontStyle.Bold, new Vector2(16, -250), new Vector2(520, 30), TextAnchor.MiddleLeft);
-            chatText = MakeText(panel.transform, "", 14, FontStyle.Normal, new Vector2(16, -286), new Vector2(520, 340), TextAnchor.UpperLeft);
+            MakeButton(panel.transform, "Войти через Twitch", new Vector2(16, -110), new Vector2(220, 36), BeginTwitchLogin);
+            statusText = MakeText(panel.transform, "Не авторизован", 14, FontStyle.Normal, new Vector2(246, -110), new Vector2(298, 36), TextAnchor.MiddleLeft);
+            channelInput = MakeInput(panel.transform, DefaultChannelUrl, new Vector2(16, -154), new Vector2(370, 42));
+            MakeButton(panel.transform, "Старт", new Vector2(396, -154), new Vector2(148, 42), StartChat);
+            MakeButton(panel.transform, "Стоп", new Vector2(396, -202), new Vector2(148, 36), StopChat);
+            achievementText = MakeText(panel.transform, "", 18, FontStyle.Bold, new Vector2(16, -204), new Vector2(360, 34), TextAnchor.MiddleLeft);
+            MakeText(panel.transform, "Сообщения Twitch", 17, FontStyle.Bold, new Vector2(16, -246), new Vector2(520, 30), TextAnchor.MiddleLeft);
+            chatText = MakeText(panel.transform, "", 14, FontStyle.Normal, new Vector2(16, -280), new Vector2(520, 350), TextAnchor.UpperLeft);
+            chatText.supportRichText = true;
             chatText.horizontalOverflow = HorizontalWrapMode.Wrap;
             chatText.verticalOverflow = VerticalWrapMode.Truncate;
             chatText.color = new Color(0.88f, 0.89f, 0.94f);
@@ -179,6 +195,7 @@ namespace Aura
         private void StartChat()
         {
             if (cancellation != null) return;
+            if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(twitchLogin)) { SetStatus("Сначала нажми «Войти через Twitch»."); return; }
             if (!TryGetChannel(channelInput != null ? channelInput.text : DefaultChannelUrl, out currentChannel))
             {
                 SetStatus("Не удалось определить канал. Вставь Twitch URL или имя канала.");
@@ -208,9 +225,9 @@ namespace Aura
             {
                 socket = new ClientWebSocket();
                 await socket.ConnectAsync(new Uri(TwitchWebSocketUrl), token);
-                await SendLine("PASS SCHMOOPIIE", token);
-                await SendLine("NICK justinfan" + UnityEngine.Random.Range(10000, 99999), token);
-                await SendLine("CAP REQ :twitch.tv/commands", token);
+                await SendLine("PASS oauth:" + accessToken, token);
+                await SendLine("NICK " + twitchLogin, token);
+                await SendLine("CAP REQ :twitch.tv/tags twitch.tv/commands", token);
                 await SendLine("JOIN #" + currentChannel, token);
                 mainThreadQueue.Enqueue(() => SetStatus("Запрос на вход в #" + currentChannel + " отправлен. Жду подтверждение Twitch…"));
 
@@ -276,6 +293,7 @@ namespace Aura
             if (line.IndexOf(" RECONNECT", StringComparison.Ordinal) >= 0)
                 mainThreadQueue.Enqueue(() => SetStatus("Twitch просит переподключиться. Нажми Стоп, затем Старт."));
 
+            var tags = ParseIrcTags(line);
             var marker = line.IndexOf(" PRIVMSG ", StringComparison.Ordinal);
             if (marker < 0) return;
             var userStart = line.StartsWith(":") ? 1 : 0;
@@ -283,10 +301,133 @@ namespace Aura
             var bodyStart = line.IndexOf(" :", marker, StringComparison.Ordinal);
             if (userEnd <= userStart || bodyStart < 0) return;
             var username = line.Substring(userStart, userEnd - userStart);
+            var displayName = tags.ContainsKey("display-name") && !string.IsNullOrEmpty(tags["display-name"]) ? tags["display-name"] : username;
+            var color = tags.ContainsKey("color") ? tags["color"] : "";
+            var badges = tags.ContainsKey("badges") ? FormatBadges(tags["badges"]) : "";
             var message = line.Substring(bodyStart + 2);
-            mainThreadQueue.Enqueue(() => AppendChat(username + ": " + message));
+            var safeName = EscapeRichText(displayName);
+            var safeMessage = EscapeRichText(message);
+            var coloredName = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
+            mainThreadQueue.Enqueue(() => AppendChat((badges.Length > 0 ? badges + " " : "") + coloredName + ": " + safeMessage));
             if (message.IndexOf("+1000 аура", StringComparison.OrdinalIgnoreCase) >= 0)
                 mainThreadQueue.Enqueue(AddAura);
+        }
+
+
+        private async void BeginTwitchLogin()
+        {
+            if (authInProgress) return;
+            authInProgress = true;
+            SetStatus("Открываю Twitch для авторизации…");
+            HttpListener listener = null;
+            try
+            {
+                byte[] random = new byte[32];
+                using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(random);
+                string verifier = Base64Url(random);
+                byte[] hash;
+                using (var sha = SHA256.Create()) hash = sha.ComputeHash(Encoding.ASCII.GetBytes(verifier));
+                string challenge = Base64Url(hash);
+                byte[] stateBytes = new byte[24];
+                using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(stateBytes);
+                string state = Base64Url(stateBytes);
+                string authUrl = "https://id.twitch.tv/oauth2/authorize?response_type=code&client_id=" + Uri.EscapeDataString(TwitchClientId)
+                    + "&redirect_uri=" + Uri.EscapeDataString(RedirectUri) + "&scope=chat%3Aread&state=" + Uri.EscapeDataString(state)
+                    + "&code_challenge=" + Uri.EscapeDataString(challenge) + "&code_challenge_method=S256";
+                listener = new HttpListener();
+                listener.Prefixes.Add(RedirectUri);
+                listener.Start();
+                Application.OpenURL(authUrl);
+                var contextTask = listener.GetContextAsync();
+                var completed = await Task.WhenAny(contextTask, Task.Delay(180000));
+                if (completed != contextTask) throw new Exception("Время ожидания авторизации истекло.");
+                var context = await contextTask;
+                string code = context.Request.QueryString["code"];
+                string returnedState = context.Request.QueryString["state"];
+                string error = context.Request.QueryString["error"];
+                byte[] response = Encoding.UTF8.GetBytes(string.IsNullOrEmpty(error) ? "<html><body><h2>Aura: авторизация получена. Можно закрыть окно.</h2></body></html>" : "<html><body><h2>Ошибка авторизации Twitch.</h2></body></html>");
+                context.Response.ContentType = "text/html; charset=utf-8";
+                context.Response.ContentLength64 = response.Length;
+                await context.Response.OutputStream.WriteAsync(response, 0, response.Length);
+                context.Response.Close();
+                if (!string.IsNullOrEmpty(error)) throw new Exception("Twitch отклонил авторизацию: " + error);
+                if (returnedState != state || string.IsNullOrEmpty(code)) throw new Exception("Проверка state не пройдена или Twitch не вернул code.");
+                WWWForm form = new WWWForm();
+                form.AddField("client_id", TwitchClientId);
+                form.AddField("grant_type", "authorization_code");
+                form.AddField("code", code);
+                form.AddField("redirect_uri", RedirectUri);
+                form.AddField("code_verifier", verifier);
+                using (var request = UnityWebRequest.Post("https://id.twitch.tv/oauth2/token", form))
+                {
+                    await request.SendWebRequest();
+                    if (request.result != UnityWebRequest.Result.Success) throw new Exception("Не удалось получить токен: " + request.error);
+                    var tokenData = JsonUtility.FromJson<TwitchTokenResponse>(request.downloadHandler.text);
+                    if (tokenData == null || string.IsNullOrEmpty(tokenData.access_token)) throw new Exception("Twitch вернул пустой токен.");
+                    accessToken = tokenData.access_token;
+                }
+                using (var request = UnityWebRequest.Get("https://id.twitch.tv/oauth2/validate"))
+                {
+                    request.SetRequestHeader("Authorization", "OAuth " + accessToken);
+                    await request.SendWebRequest();
+                    if (request.result != UnityWebRequest.Result.Success) throw new Exception("Токен получен, но проверить его не удалось: " + request.error);
+                    var validation = JsonUtility.FromJson<TwitchValidationResponse>(request.downloadHandler.text);
+                    twitchLogin = validation != null ? validation.login : "";
+                }
+                if (string.IsNullOrEmpty(twitchLogin)) throw new Exception("Не удалось определить Twitch-логин.");
+                PlayerPrefs.SetString(AccessTokenKey, accessToken);
+                PlayerPrefs.SetString(LoginKey, twitchLogin);
+                PlayerPrefs.Save();
+                SetStatus("Вошёл как " + twitchLogin + ". Нажми Старт.");
+            }
+            catch (Exception ex) { SetStatus("Авторизация: " + ex.Message); }
+            finally { authInProgress = false; if (listener != null) { try { listener.Stop(); listener.Close(); } catch { } } }
+        }
+
+        [Serializable] private class TwitchTokenResponse { public string access_token; public string refresh_token; public int expires_in; public string[] scope; public string token_type; }
+        [Serializable] private class TwitchValidationResponse { public string login; public string client_id; public string[] scopes; }
+
+        private static string Base64Url(byte[] bytes) { return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_'); }
+
+        private static Dictionary<string, string> ParseIrcTags(string line)
+        {
+            var result = new Dictionary<string, string>();
+            if (string.IsNullOrEmpty(line) || line[0] != '@') return result;
+            int end = line.IndexOf(' ');
+            if (end < 0) return result;
+            foreach (var item in line.Substring(1, end - 1).Split(';'))
+            {
+                int equals = item.IndexOf('=');
+                if (equals < 0) continue;
+                result[item.Substring(0, equals)] = item.Substring(equals + 1).Replace("\\s", " ").Replace("\\:", ";").Replace("\\\\", "\\").Replace("\\r", "\r").Replace("\\n", "\n");
+            }
+            return result;
+        }
+
+        private static string FormatBadges(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            var labels = new List<string>();
+            foreach (var badge in value.Split(','))
+            {
+                var parts = badge.Split('/');
+                if (parts.Length == 0) continue;
+                string label = parts[0] == "broadcaster" ? "СТРИМЕР" : parts[0] == "moderator" ? "МОД" : parts[0] == "vip" ? "VIP" : parts[0] == "subscriber" ? "SUB" : parts[0] == "founder" ? "FOUNDER" : "";
+                if (!string.IsNullOrEmpty(label)) labels.Add("[" + label + "]");
+            }
+            return string.Join(" ", labels.ToArray());
+        }
+
+        private static bool IsHexColor(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length != 7 || value[0] != '#') return false;
+            for (int i = 1; i < value.Length; i++) if (!Uri.IsHexDigit(value[i])) return false;
+            return true;
+        }
+
+        private static string EscapeRichText(string value)
+        {
+            return (value ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
 
         private void AddAura()
