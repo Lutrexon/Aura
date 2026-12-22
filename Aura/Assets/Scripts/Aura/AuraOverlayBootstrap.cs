@@ -62,6 +62,7 @@ namespace Aura
         private Text auraNoticeText;
         private Text auraStageText;
         private RectTransform auraCounterTransform;
+        private Vector3 auraCounterRestScale = Vector3.one;
         private Coroutine auraAnimation;
         private string auraPhrase = "+1000 аура";
         private string accessToken;
@@ -175,10 +176,10 @@ namespace Aura
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(panel.transform, "F1 — скрыть/показать панель. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
 
-            var evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0, 1), new Vector2(0, 1), new Vector2(600, -24), new Vector2(340, 650), new Color(0.045f, 0.025f, 0.09f, 0.98f));
-            var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(304, 40), TextAnchor.MiddleCenter);
+            var evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(520, 650), new Color(0.025f, 0.018f, 0.075f, 0.94f));
+            var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
-            auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(304, 150), TextAnchor.MiddleCenter);
+            auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
             MakeText(evolutionPanel.transform, "Уровни персонажа", 15, FontStyle.Bold, new Vector2(18, -270), new Vector2(304, 30), TextAnchor.MiddleLeft);
             MakeText(evolutionPanel.transform, "1   🐾 Новичок\n5   😺 Уверенный\n10  😼 Опытный\n15  🕶️ Звезда\n30  👑 Богач\n60  🐉 Легенда\n100 👑 Король ауры", 17, FontStyle.Normal, new Vector2(24, -310), new Vector2(292, 250), TextAnchor.UpperLeft);
             auraNoticeText = MakeText(canvasObject.transform, "", 30, FontStyle.Bold, Vector2.zero, new Vector2(700, 70), TextAnchor.MiddleCenter);
@@ -640,7 +641,11 @@ namespace Aura
         private void ShowAuraNotice(bool gained)
         {
             if (auraNoticeText == null) return;
-            if (auraAnimation != null) StopCoroutine(auraAnimation);
+            if (auraAnimation != null)
+            {
+                StopCoroutine(auraAnimation);
+                if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
+            }
             auraAnimation = StartCoroutine(AnimateAuraChange(gained));
         }
 
@@ -651,11 +656,11 @@ namespace Aura
             auraNoticeText.color = gained ? new Color(0.25f, 1f, 0.38f, 1f) : new Color(1f, 0.24f, 0.28f, 1f);
             var notice = auraNoticeText.rectTransform;
             var counter = auraCounterTransform;
-            Vector3 counterBase = counter != null ? counter.localScale : Vector3.one;
+            Vector3 counterBase = auraCounterRestScale;
             notice.localScale = Vector3.one * 0.65f;
             notice.anchoredPosition = new Vector2(0, -18);
             float elapsed = 0f;
-            const float duration = 0.9f;
+            const float duration = 1.15f;
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
@@ -666,7 +671,7 @@ namespace Aura
                 auraNoticeText.color = new Color(auraNoticeText.color.r, auraNoticeText.color.g, auraNoticeText.color.b, 1f - t * t);
                 if (counter != null)
                 {
-                    float pulse = 1f + Mathf.Sin(t * Mathf.PI * 4f) * 0.12f * (1f - t);
+                    float attack = gained ? 1.62f : 1.28f;\n                    float kick = Mathf.Sin(Mathf.Clamp01(t * 2.4f) * Mathf.PI * 0.5f);\n                    float recoil = Mathf.Exp(-8f * Mathf.Clamp01((t - 0.35f) / 0.65f)) * Mathf.Cos(t * 20f);\n                    float pulse = 1f + (attack - 1f) * kick + 0.12f * recoil;
                     counter.localScale = counterBase * pulse;
                 }
                 yield return null;
@@ -687,6 +692,8 @@ namespace Aura
         private void RefreshAura()
         {
             if (auraText != null) auraText.text = "Аура: " + aura;
+            if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale * Mathf.Lerp(1f, 1.32f, Mathf.Clamp01(Mathf.Abs(aura) / 150f));
+            if (auraCounterTransform != null) auraCounterRestScale = auraCounterTransform.localScale;
             if (auraStageText != null)
             {
                 if (aura >= 100) auraStageText.text = "👑 Король ауры\n100+";
