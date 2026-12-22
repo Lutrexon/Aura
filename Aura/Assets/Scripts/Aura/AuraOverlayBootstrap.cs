@@ -247,6 +247,7 @@ namespace Aura
         private readonly List<string> recentChatMessages = new List<string>();
         // Complete transcript for this connection only; never capped or restored from disk.
         private readonly List<string> streamChatMessages = new List<string>();
+        private readonly List<string> streamChatContextMessages = new List<string>();
         private int moodPositive, moodNegative, moodSarcasm, moodBoredom, moodHype, moodQuestions, moodCommands, moodGreetings, moodEmotes, moodStreamerPositive, moodStreamerNegative, moodToxicity;
         private int moodMessageTotal;
         private int selectedLabPage;
@@ -870,6 +871,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
             // A new connection starts a clean transcript after the old receive loop has stopped.
             streamChatMessages.Clear();
+            streamChatContextMessages.Clear();
             RefreshChatTopics();
             cancellation = new CancellationTokenSource();
             isConnecting = true;
@@ -1437,6 +1439,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }
 
             AnalyzeChatMood(message ?? "");
+            streamChatContextMessages.Add((displayName ?? "Зритель") + ": " + (message ?? ""));
+            RefreshChatTopics();
             string phrase = System.Text.RegularExpressions.Regex.Replace((message ?? "").Trim(), @"\s+", " ");
             if (phrase.Length > 0)
             {
@@ -1807,7 +1811,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var allTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var questionTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             int windowStart = Math.Max(0, streamChatMessages.Count - 120);
-            for (int i = 0; i < streamChatMessages.Count; i++)
+            for (int i = windowStart; i < streamChatMessages.Count; i++)
             {
                 string message = streamChatMessages[i] ?? "";
                 bool question = message.Contains("?") || message.Contains("？");
@@ -1843,9 +1847,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }
             if (questionShown == 0) CreateTopicText(topicQuestionRows, "Пока недостаточно данных по вопросам.", 12, FontStyle.Italic, new Color(0.66f, 0.62f, 0.76f));
             int shown = 0;
-            for (int i = streamChatMessages.Count - 1; i >= 0 && shown < 5; i--)
+            for (int i = streamChatContextMessages.Count - 1; i >= 0 && shown < 5; i--)
             {
-                AddTopicContext(topicContextRows, streamChatMessages[i]);
+                AddTopicContext(topicContextRows, streamChatContextMessages[i]);
                 shown++;
             }
         }
