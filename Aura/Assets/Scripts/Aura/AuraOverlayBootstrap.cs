@@ -207,6 +207,14 @@ namespace Aura
         private Text auraLabDetailText;
         private RectTransform auraLabDetailCardsRoot;
         private GameObject wordArenaPanel;
+        private GameObject shameCornerPanel;
+        private RectTransform shameCornerRowsRoot;
+        private readonly Dictionary<string, string> shameReasons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> shameDisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> shameUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, int> shameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> lastUserMessages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, int> repeatedUserMessages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private GameObject wordArenaEntryButton;
         private Text wordArenaStatsText;
         private Image wordArenaAdvantageFill;
@@ -393,6 +401,7 @@ namespace Aura
             chatMoodText.rectTransform.anchoredPosition = new Vector2(0, 18);
             chatMoodText.color = new Color(0.76f, 0.68f, 1f);
             BuildAuraLab(canvasObject.transform);
+            BuildShameCorner(canvasObject.transform);
 
             connectionTabContent = new GameObject("Connection Tab Content", typeof(RectTransform));
             connectionTabContent.transform.SetParent(panel.transform, false);
@@ -485,6 +494,7 @@ namespace Aura
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
             wordArenaEntryButton = MakeButton(evolutionPanel.transform, "⚔  АРЕНА СЛОВ  →", new Vector2(34, -355), new Vector2(452, 42), () => { if (wordArenaPanel != null) { wordArenaPanel.SetActive(true); wordArenaPanel.transform.SetAsLastSibling(); RefreshWordArena(); } });
+            MakeButton(evolutionPanel.transform, "☠  УГОЛ ПОЗОРА  →", new Vector2(34, -405), new Vector2(452, 42), ToggleShameCorner);
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
 MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО РАНГА", 12, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
             // Filled UI Images need an explicit sprite so Unity can generate the fill mesh.
@@ -927,6 +937,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             if (chatRowsRoot == null) return;
             RecordChatStats(displayName, message, userId);
+            AnalyzeShameCorner(displayName, message, userId);
             var row = new GameObject("Chat Message", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(chatRowsRoot, false);
             var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
@@ -1756,6 +1767,138 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             value.rectTransform.anchorMin = new Vector2(0, 0); value.rectTransform.anchorMax = new Vector2(1, 1);
             value.rectTransform.offsetMin = new Vector2(14, 8); value.rectTransform.offsetMax = new Vector2(-14, -32);
             value.horizontalOverflow = HorizontalWrapMode.Wrap; value.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+
+        private void BuildShameCorner(Transform parent)
+        {
+            shameCornerPanel = MakePanel(parent, "УГОЛ ПОЗОРА", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 680), new Color(0.045f, 0.025f, 0.065f, 1f));
+            var root = shameCornerPanel.GetComponent<RectTransform>();
+            root.pivot = new Vector2(0.5f, 0.5f);
+            var header = MakePanel(shameCornerPanel.transform, "Shame Header", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 76), new Color(0.20f, 0.055f, 0.12f, 1f));
+            var heading = MakeText(header.transform, "☠  УГОЛ ПОЗОРА", 25, FontStyle.Bold, new Vector2(22, -8), new Vector2(560, 38), TextAnchor.MiddleLeft);
+            heading.color = new Color(1f, 0.66f, 0.72f);
+            MakeText(header.transform, "Лёгкие нарушения чата · шуточная доска · не бан-лист", 12, FontStyle.Italic, new Vector2(24, -43), new Vector2(650, 22), TextAnchor.MiddleLeft).color = new Color(0.82f, 0.68f, 0.74f);
+            MakeButton(header.transform, "×", new Vector2(830, -12), new Vector2(48, 42), ToggleShameCorner);
+            var listObject = new GameObject("Shame Scroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            listObject.transform.SetParent(shameCornerPanel.transform, false);
+            var listRect = listObject.GetComponent<RectTransform>();
+            listRect.anchorMin = Vector2.zero; listRect.anchorMax = Vector2.one; listRect.offsetMin = new Vector2(18, 18); listRect.offsetMax = new Vector2(-18, -92);
+            listObject.GetComponent<Image>().color = new Color(0.07f, 0.045f, 0.09f, 1f);
+            var viewport = listRect;
+            var content = new GameObject("Shame Entries", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(listObject.transform, false);
+            shameCornerRowsRoot = content.GetComponent<RectTransform>();
+            shameCornerRowsRoot.anchorMin = new Vector2(0, 1); shameCornerRowsRoot.anchorMax = new Vector2(1, 1);
+            shameCornerRowsRoot.pivot = new Vector2(0.5f, 1); shameCornerRowsRoot.anchoredPosition = Vector2.zero; shameCornerRowsRoot.sizeDelta = Vector2.zero;
+            var layout = content.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(10, 10, 10, 10); layout.spacing = 8;
+            layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = listObject.GetComponent<ScrollRect>();
+            scroll.viewport = viewport; scroll.content = shameCornerRowsRoot; scroll.horizontal = false; scroll.vertical = true;
+            scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
+            MakeText(shameCornerPanel.transform, "Причины формируются по повторяющимся сигналам: ссылки, флуд, однотипные сообщения и провокации. Ошибочные срабатывания возможны.", 11, FontStyle.Italic, new Vector2(20, 14), new Vector2(850, 34), TextAnchor.MiddleLeft).color = new Color(0.70f, 0.62f, 0.73f);
+            shameCornerPanel.SetActive(false);
+            RefreshShameCorner();
+        }
+
+        private void ToggleShameCorner()
+        {
+            if (shameCornerPanel == null) return;
+            bool show = !shameCornerPanel.activeSelf;
+            shameCornerPanel.SetActive(show);
+            if (show) { shameCornerPanel.transform.SetAsLastSibling(); RefreshShameCorner(); }
+        }
+
+        private string BuildShameReason(string category, string message, string key)
+        {
+            string[] openings = { "Сегодняшняя номинация:", "Чат заметил:", "Маленький повод задуматься:", "Экспонат дня:", "В эфире зафиксировано:", "Комиссия по странностям сообщает:", "Почётная грамота за:", "Внимание, чат:", "Причина визита в угол:", "Новый уровень чат-মагии:" };
+            string[] endings = { " Продолжай в том же духе — и табличка станет постоянной.", " Повторять необязательно, одного раза уже хватило.", " Модератору стоит присмотреться, но без поспешных выводов.", " Это не приговор, а дружеское предупреждение.", " Чат запомнил этот перформанс.", " Ещё немного — и появится персональная полочка.", " Просьба переключиться на более полезный режим.", " Сегодня без аплодисментов.", " Угол оборудован мягкой стеной и табличкой.", " Попробуй следующий заход сделать удачнее." };
+            string[] details;
+            switch (category)
+            {
+                case "link": details = new[] { "принёс непроверенную ссылку без контекста", "раздаёт ссылки, похожие на рекламу", "оставил внешний URL без объяснения", "пытается увести разговор по стороннему адресу", "принёс ссылку, которую никто не просил", "устроил мини-ярмарку неизвестных сайтов", "подкинул подозрительный адрес в чат", "считает чат доской объявлений", "забыл, что ссылки лучше согласовать с модератором", "проверяет терпение зрителей ссылочным десантом" }; break;
+                case "spam": details = new[] { "повторяет одно и то же сообщение", "устроил марафон одинаковых реплик", "заполнил эфир сообщениями без паузы", "проверяет чат на прочность флудом", "запустил бесконечный повтор одной мысли", "путает живой чат с кнопкой повтора", "отправляет слишком много сообщений подряд", "решил стать метрономом уведомлений", "засоряет ленту однотипными фразами", "поставил рекорд по повторению без нового смысла" }; break;
+                case "question": details = new[] { "задал вопрос, ответ на который только что прозвучал", "спросил без контекста и оставил загадку", "превратил очевидность в отдельный вопрос", "задал вопрос из серии «а что происходит?»", "спросил то, что видно прямо на экране", "пропустил ответ и задал вопрос повторно", "принёс вопрос без единой подсказки", "проверяет терпение ведущего простым вопросом", "спросил раньше, чем дочитал чат", "запустил квест «догадайся, что я имел в виду»" }; break;
+                default: details = new[] { "подкалывает участников без особой пользы", "пытается раскачать чат провокацией", "принёс сомнительную шутку не к месту", "подменяет обсуждение мелкими подколами", "запускает спор ради самого спора", "проверяет границы дружеского троллинга", "путает стрим с ареной для провокаций", "подкидывает колкости вместо аргументов", "устроил неловкий стендап в чате", "мешает разговору ради реакции" }; break;
+            }
+            int hash = Math.Abs((key + "|" + message).GetHashCode());
+            int a = hash % openings.Length, b = (hash / 7) % details.Length, c = (hash / 13) % endings.Length;
+            return openings[a] + " " + details[b] + "." + endings[c];
+        }
+
+        private void AnalyzeShameCorner(string displayName, string message, string userId)
+        {
+            string name = (displayName ?? "").Trim();
+            string value = (message ?? "").Trim();
+            if (name.Length == 0 || value.Length == 0) return;
+            string key = string.IsNullOrEmpty(userId) ? name : userId;
+            string lower = value.ToLowerInvariant();
+            string category = null;
+            bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
+            if (hasLink) category = "link";
+            else
+            {
+                string previous;
+                int repeats;
+                if (lastUserMessages.TryGetValue(key, out previous) && string.Equals(previous, value, StringComparison.OrdinalIgnoreCase))
+                    repeatedUserMessages.TryGetValue(key, out repeats);
+                else repeats = 0;
+                repeats++;
+                lastUserMessages[key] = value;
+                repeatedUserMessages[key] = repeats;
+                if (repeats >= 3) category = "spam";
+                else if ((value.Contains("?") || value.Contains("？")) &&
+                    (value.Length <= 18 || ContainsAny(lower, new[] { "что это", "а что", "как так", "почему не", "зачем", "кто это" })))
+                    category = "question";
+                else if (ContainsAny(lower, new[] { "клоун", "плачь", "лол ты", "изи", "слабак", "ботяра", "skill issue", "тупишь", "🤡" }))
+                    category = "troll";
+            }
+            if (category == null) return;
+            shameDisplayNames[key] = name;
+            shameUserIds[key] = userId;
+            int count;
+            shameCounts.TryGetValue(key, out count);
+            shameCounts[key] = count + 1;
+            shameReasons[key] = BuildShameReason(category, value, key + count);
+            RefreshShameCorner();
+        }
+
+        private void RefreshShameCorner()
+        {
+            if (shameCornerRowsRoot == null) return;
+            ClearStatsRows(shameCornerRowsRoot);
+            if (shameReasons.Count == 0)
+            {
+                CreateEmptyStatsRow(shameCornerRowsRoot, "Пока угол пуст. Если кто-то начнёт флудить, кидать ссылки или провоцировать — появится здесь.");
+                return;
+            }
+            var keys = new List<string>(shameReasons.Keys);
+            keys.Sort((a, b) => shameCounts[b].CompareTo(shameCounts[a]));
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string key = keys[i], userId;
+                shameUserIds.TryGetValue(key, out userId);
+                var row = CreateStatsRow(shameCornerRowsRoot, "Shame Entry " + i, i, 88);
+                var avatarObject = new GameObject("Shame Avatar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                avatarObject.transform.SetParent(row.transform, false);
+                var avatarLayout = avatarObject.GetComponent<LayoutElement>();
+                avatarLayout.minWidth = 58; avatarLayout.preferredWidth = 58; avatarLayout.minHeight = 58; avatarLayout.preferredHeight = 58;
+                var avatar = avatarObject.GetComponent<Image>();
+                avatar.color = new Color(0.32f, 0.18f, 0.25f, 1f); avatar.preserveAspect = true;
+                if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatar);
+                var text = MakeText(row.transform, shameDisplayNames[key] + "  ·  " + shameCounts[key] + " отмет.", 15, FontStyle.Bold, Vector2.zero, new Vector2(700, 28), TextAnchor.MiddleLeft);
+                text.rectTransform.anchorMin = new Vector2(0, 0.5f); text.rectTransform.anchorMax = new Vector2(1, 0.5f);
+                text.rectTransform.offsetMin = new Vector2(78, 16); text.rectTransform.offsetMax = new Vector2(-12, -2);
+                text.color = new Color(1f, 0.78f, 0.82f);
+                var reason = MakeText(row.transform, shameReasons[key], 12, FontStyle.Normal, Vector2.zero, new Vector2(700, 38), TextAnchor.UpperLeft);
+                reason.rectTransform.anchorMin = new Vector2(0, 0); reason.rectTransform.anchorMax = new Vector2(1, 0.5f);
+                reason.rectTransform.offsetMin = new Vector2(78, 5); reason.rectTransform.offsetMax = new Vector2(-12, -2);
+                reason.horizontalOverflow = HorizontalWrapMode.Wrap; reason.verticalOverflow = VerticalWrapMode.Truncate;
+                reason.color = new Color(0.82f, 0.75f, 0.81f);
+            }
+            Canvas.ForceUpdateCanvases();
         }
 
         private void SetLeftTab(int selectedTab)
