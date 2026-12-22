@@ -1836,8 +1836,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             string key = string.IsNullOrEmpty(userId) ? name : userId;
             string lower = value.ToLowerInvariant();
             string category = null;
+            bool trustedBot = ContainsAny(name.ToLowerInvariant(), new[] { "nightbot", "streamelements", "moobot", "fossabot", "wizebot", "sery_bot" });
             bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
-            if (hasLink) category = "link";
+            if (hasLink && !trustedBot) category = "link";
             else
             {
                 string previous;
@@ -1852,7 +1853,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 else if ((value.Contains("?") || value.Contains("？")) &&
                     (value.Length <= 18 || ContainsAny(lower, new[] { "что это", "а что", "как так", "почему не", "зачем", "кто это" })))
                     category = "question";
-                else if (ContainsAny(lower, new[] { "клоун", "плачь", "лол ты", "изи", "слабак", "ботяра", "skill issue", "тупишь", "🤡" }))
+                else if (ContainsAny(lower, new[] { "клоун", "плачь", "лол ты", "изи", "слабак", "ботяра", "skill issue", "тупишь", "🤡", "глупая шутка", "это шутка", "анекдот", "смешно же", "ха-ха, очень" }))
                     category = "troll";
             }
             if (category == null) return;
