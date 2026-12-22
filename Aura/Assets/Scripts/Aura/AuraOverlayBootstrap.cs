@@ -137,7 +137,8 @@ namespace Aura
             canvasObject.transform.SetParent(transform, false);
             canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 500;
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 32760;
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
@@ -146,9 +147,10 @@ namespace Aura
             var topAuraPanel = MakePanel(canvasObject.transform, "Aura Counter Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -22), new Vector2(620, 112), new Color(0.055f, 0.035f, 0.13f, 0.96f));
             var topRect = topAuraPanel.GetComponent<RectTransform>(); topRect.pivot = new Vector2(0.5f, 1f);
             var topTitle = MakeText(topAuraPanel.transform, "✦  TWITCH AURA  ✦", 17, FontStyle.Bold, new Vector2(0, -8), new Vector2(580, 28), TextAnchor.MiddleCenter);
+            topTitle.rectTransform.anchorMin = new Vector2(0.5f, 1f); topTitle.rectTransform.anchorMax = new Vector2(0.5f, 1f); topTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
             topTitle.color = new Color(0.72f, 0.62f, 1f);
             auraText = MakeText(topAuraPanel.transform, "АУРА  0", 34, FontStyle.Bold, new Vector2(0, -38), new Vector2(580, 54), TextAnchor.MiddleCenter);
-            auraText.rectTransform.anchorMin = new Vector2(0.5f, 1f); auraText.rectTransform.anchorMax = new Vector2(0.5f, 1f); auraText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            auraText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f); auraText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); auraText.rectTransform.pivot = new Vector2(0.5f, 0.5f); auraText.rectTransform.anchoredPosition = new Vector2(0, -7);
             auraCounterTransform = auraText.rectTransform;
             MakeButton(topAuraPanel.transform, "Сбросить до 0", new Vector2(0, -90), new Vector2(150, 26), ResetAura);
             var resetButton = topAuraPanel.transform.Find("Сбросить до 0");
@@ -772,10 +774,10 @@ namespace Aura
                 auraNoticeText.color = new Color(auraNoticeText.color.r, auraNoticeText.color.g, auraNoticeText.color.b, 1f - t * t);
                 if (counter != null)
                 {
-                    float attack = gained ? 1.62f : 1.28f;
+                    float attack = gained ? 1.18f : 1.10f;
                     float kick = Mathf.Sin(Mathf.Clamp01(t * 2.4f) * Mathf.PI * 0.5f);
                     float recoil = Mathf.Exp(-8f * Mathf.Clamp01((t - 0.35f) / 0.65f)) * Mathf.Cos(t * 20f);
-                    float pulse = 1f + (attack - 1f) * kick + 0.12f * recoil;
+                    float pulse = 1f + (attack - 1f) * kick + 0.035f * recoil;
                     counter.localScale = counterBase * pulse;
                 }
                 yield return null;
@@ -796,7 +798,7 @@ namespace Aura
         private void RefreshAura()
         {
             if (auraText != null) auraText.text = "Аура: " + aura;
-            auraCounterRestScale = Vector3.one * Mathf.Lerp(1f, 1.32f, Mathf.Clamp01(Mathf.Abs(aura) / 150f));
+            auraCounterRestScale = Vector3.one * Mathf.Lerp(1f, 1.12f, Mathf.Clamp01(Mathf.Abs(aura) / 150f));
             if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
             if (auraStageText != null)
             {
