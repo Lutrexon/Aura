@@ -1940,7 +1940,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private static bool ContainsBanword(string lower)
         {
             // Exact word/phrase checks reduce accidental matches inside harmless words.
-            return System.Text.RegularExpressions.Regex.IsMatch(lower ?? "", @"(?<![\\p{L}\\p{N}_])(хуй|хуи|хуё|пизд|еба|ебу|ебан|бля|бляд|мудак|долбоеб|долбоёб|шлюх|сука|нахуй|похуй|fuck|shit|bitch|cunt|nigger|нигер)(?![\\p{L}\\p{N}_])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return System.Text.RegularExpressions.Regex.IsMatch(lower ?? "", @"(?<![\p{L}\p{N}_])(?:хуй\p{L}*|хуи\p{L}*|хуё\p{L}*|пизд\p{L}*|еба\p{L}*|ебу\p{L}*|ебан\p{L}*|бля\p{L}*|бляд\p{L}*|мудак\p{L}*|долбоеб\p{L}*|долбоёб\p{L}*|шлюх\p{L}*|сука\p{L}*|нахуй|похуй|fuck\p{L}*|shit\p{L}*|bitch\p{L}*|cunt\p{L}*|nigger\p{L}*|нигер\p{L}*)(?![\p{L}\p{N}_])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
         private void BuildBanwordCorner(Transform parent)
