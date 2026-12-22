@@ -61,6 +61,7 @@ namespace Aura
         private RectTransform chatRowsRoot;
         private ScrollRect chatScroll;
         private readonly Dictionary<string, Sprite> avatarCache = new Dictionary<string, Sprite>();
+        private readonly HashSet<string> avatarRequests = new HashSet<string>();
         private Text achievementText;
         private int aura;
         private bool isConnecting;
@@ -467,7 +468,7 @@ namespace Aura
             string nameMarkup = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
             messageText.text = (string.IsNullOrEmpty(badges) ? "" : "<b>" + EscapeRichText(badges) + "</b> ") + "<b>" + nameMarkup + "</b>: " + safeBody;
             var textLayout = textObject.GetComponent<LayoutElement>(); textLayout.flexibleWidth = 1; textLayout.minWidth = 100;
-            if (!string.IsNullOrEmpty(userId) && !avatarCache.ContainsKey(userId)) _ = LoadAvatar(userId, avatarObject.GetComponent<Image>());
+            if (!string.IsNullOrEmpty(userId) && !avatarCache.ContainsKey(userId) && avatarRequests.Add(userId)) _ = LoadAvatar(userId, avatarObject.GetComponent<Image>());
             if (chatRowsRoot.childCount > 60) Destroy(chatRowsRoot.GetChild(0).gameObject);
             Canvas.ForceUpdateCanvases();
             chatScroll.verticalNormalizedPosition = 0f;
@@ -497,6 +498,7 @@ namespace Aura
                 }
             }
             catch (Exception ex) { Debug.LogWarning("Aura avatar load failed: " + ex.Message); }
+            finally { avatarRequests.Remove(userId); }
         }
 
         [Serializable] private class TwitchUsersResponse { public TwitchUserData[] data; }
