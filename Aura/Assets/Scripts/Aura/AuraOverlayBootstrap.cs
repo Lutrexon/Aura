@@ -44,6 +44,8 @@ namespace Aura
         private const string RedirectUri = "http://localhost:3000";
         private const string AccessTokenKey = "Aura.Twitch.AccessToken";
         private const string LoginKey = "Aura.Twitch.Login";
+        private const string ChannelKey = "Aura.Twitch.Channel";
+        private const string AuraPhraseKey = "Aura.TriggerPhrase";
 
         private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
         private ClientWebSocket socket;
@@ -52,6 +54,8 @@ namespace Aura
         private Canvas canvas;
         private GameObject panel;
         private InputField channelInput;
+        private InputField auraPhraseInput;
+        private string auraPhrase = "+1000 аура";
         private string accessToken;
         private string twitchLogin;
         private bool authInProgress;
@@ -76,7 +80,7 @@ namespace Aura
             // This lets queued Twitch messages update the overlay and avatar requests
             // finish without requiring the user to switch back to the game.
             Application.runInBackground = true;
-            Application.backgroundLoadingPriority = ThreadPriority.Normal;
+            Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Normal;
             Application.targetFrameRate = 30;
 
             aura = PlayerPrefs.GetInt(SaveKey, 0);
@@ -84,7 +88,16 @@ namespace Aura
             RefreshAura();
             accessToken = PlayerPrefs.GetString(AccessTokenKey, "");
             twitchLogin = PlayerPrefs.GetString(LoginKey, "");
-            SetStatus(string.IsNullOrEmpty(accessToken) ? "Нужно войти через Twitch" : "Twitch: " + twitchLogin + " (токен сохранён)");
+            auraPhrase = PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура");
+            SetStatus(string.IsNullOrEmpty(accessToken) ? "Нужно войти через Twitch" : "Twitch: " + twitchLogin + " (автоподключение…)");
+            if (!string.IsNullOrEmpty(accessToken) && !string.IsNullOrEmpty(twitchLogin))
+                Invoke(nameof(AutoStartChat), 1f);
+        }
+
+        private void AutoStartChat()
+        {
+            if (cancellation == null && !string.IsNullOrEmpty(accessToken) && !string.IsNullOrEmpty(twitchLogin))
+                StartChat();
         }
 
         private void Update()
@@ -113,23 +126,27 @@ namespace Aura
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
 
-            panel = MakePanel(canvasObject.transform, "Panel", new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(560, 650), new Color(0.055f, 0.06f, 0.09f, 0.96f));
-            var title = MakeText(panel.transform, "Aura Tracker v2", 28, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
+            panel = MakePanel(canvasObject.transform, "Panel", new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(560, 650), new Color(0.035f, 0.045f, 0.075f, 0.98f));
+            var title = MakeText(panel.transform, "AURA  /  TWITCH CHAT", 25, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
             title.color = new Color(0.72f, 0.55f, 1f);
 
             auraText = MakeText(panel.transform, "Аура: 0", 25, FontStyle.Bold, new Vector2(16, -64), new Vector2(520, 42), TextAnchor.MiddleLeft);
             MakeButton(panel.transform, "Войти через Twitch", new Vector2(16, -110), new Vector2(220, 36), BeginTwitchLogin);
             statusText = MakeText(panel.transform, "Не авторизован", 14, FontStyle.Normal, new Vector2(246, -110), new Vector2(298, 36), TextAnchor.MiddleLeft);
-            channelInput = MakeInput(panel.transform, DefaultChannelUrl, new Vector2(16, -154), new Vector2(370, 42));
-            MakeButton(panel.transform, "Старт", new Vector2(396, -154), new Vector2(148, 42), StartChat);
+            channelInput = MakeInput(panel.transform, PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl), new Vector2(16, -154), new Vector2(370, 42));
+            MakeButton(panel.transform, "Подключить", new Vector2(396, -154), new Vector2(148, 42), StartChat);
+            MakeText(panel.transform, "Фраза для +1 ауры", 14, FontStyle.Bold, new Vector2(16, -202), new Vector2(170, 36), TextAnchor.MiddleLeft);
+            auraPhraseInput = MakeInput(panel.transform, PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура"), new Vector2(178, -202), new Vector2(208, 36));
+            auraPhrase = auraPhraseInput.text;
+            auraPhraseInput.onValueChanged.AddListener(value => { auraPhrase = value; PlayerPrefs.SetString(AuraPhraseKey, value); });
             MakeButton(panel.transform, "Стоп", new Vector2(396, -202), new Vector2(148, 36), StopChat);
-            achievementText = MakeText(panel.transform, "", 18, FontStyle.Bold, new Vector2(16, -204), new Vector2(360, 34), TextAnchor.MiddleLeft);
-            MakeText(panel.transform, "Сообщения Twitch", 17, FontStyle.Bold, new Vector2(16, -246), new Vector2(520, 30), TextAnchor.MiddleLeft);
+            achievementText = MakeText(panel.transform, "", 16, FontStyle.Bold, new Vector2(16, -246), new Vector2(520, 30), TextAnchor.MiddleLeft);
+            MakeText(panel.transform, "СООБЩЕНИЯ ЧАТА", 15, FontStyle.Bold, new Vector2(16, -280), new Vector2(520, 28), TextAnchor.MiddleLeft);
             var scrollObject = new GameObject("Chat Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
             scrollObject.transform.SetParent(panel.transform, false);
             var scrollRect = scrollObject.GetComponent<RectTransform>();
             scrollRect.anchorMin = new Vector2(0, 1); scrollRect.anchorMax = new Vector2(0, 1); scrollRect.pivot = new Vector2(0, 1);
-            scrollRect.anchoredPosition = new Vector2(16, -280); scrollRect.sizeDelta = new Vector2(520, 340);
+            scrollRect.anchoredPosition = new Vector2(16, -314); scrollRect.sizeDelta = new Vector2(520, 306);
             scrollObject.GetComponent<Image>().color = new Color(0.08f, 0.085f, 0.12f, 1f);
             scrollObject.GetComponent<Mask>().showMaskGraphic = false;
             var contentObject = new GameObject("Messages", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
@@ -209,7 +226,7 @@ namespace Aura
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = position; rt.sizeDelta = dimensions;
-            go.GetComponent<Image>().color = new Color(0.35f, 0.22f, 0.58f, 1f);
+            go.GetComponent<Image>().color = new Color(0.34f, 0.20f, 0.62f, 1f);
             go.GetComponent<Button>().onClick.AddListener(() => callback());
             var text = MakeText(go.transform, label, 15, FontStyle.Bold, Vector2.zero, dimensions, TextAnchor.MiddleCenter);
             text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
@@ -225,6 +242,10 @@ namespace Aura
                 SetStatus("Не удалось определить канал. Вставь Twitch URL или имя канала.");
                 return;
             }
+            PlayerPrefs.SetString(ChannelKey, channelInput != null ? channelInput.text : DefaultChannelUrl);
+            PlayerPrefs.Save();
+            auraPhrase = auraPhraseInput != null ? auraPhraseInput.text.Trim() : auraPhrase;
+            if (string.IsNullOrEmpty(auraPhrase)) auraPhrase = "+1000 аура";
             cancellation = new CancellationTokenSource();
             isConnecting = true;
             joinRequested = false;
@@ -353,7 +374,7 @@ namespace Aura
             var message = line.Substring(bodyStart + 2);
             string userId = tags.ContainsKey("user-id") ? tags["user-id"] : "";
             mainThreadQueue.Enqueue(() => AddChatMessage(displayName, color, badges, message, userId));
-            if (message.IndexOf("+1000 аура", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (!string.IsNullOrEmpty(auraPhrase) && message.IndexOf(auraPhrase, StringComparison.OrdinalIgnoreCase) >= 0)
                 mainThreadQueue.Enqueue(AddAura);
         }
 
