@@ -1638,7 +1638,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
         private void RefreshAuraLab()
         {
-            if (auraLabDetailText == null) return;
+            if (auraLabDetailCardsRoot == null) return;
             string title = selectedLabPage < 20 ? LabTitles[selectedLabPage] : ExtraLabTitles[selectedLabPage - 20];
             string mood = moodPositive + moodNegative < 3 ? "Недостаточно данных" : moodPositive > moodNegative ? "Позитивный перевес" : moodNegative > moodPositive ? "Негативный перевес" : "Баланс реакций";
             string streamer = moodStreamerPositive + moodStreamerNegative == 0 ? "Пока нет явных сигналов" : moodStreamerPositive > moodStreamerNegative ? "Поддержка преобладает" : moodStreamerNegative > moodStreamerPositive ? "Критика преобладает" : "Поровну";
