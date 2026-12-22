@@ -2115,6 +2115,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             string name = (displayName ?? "").Trim(); string value = (message ?? "").Trim();
             if (name.Length == 0 || value.Length == 0) return;
             string key = string.IsNullOrEmpty(userId) ? name : userId;
+            string existingCategory;
+            if (shameCategories.TryGetValue(key, out existingCategory) && existingCategory == "banword") return;
             string category = DetectShameCategory(name, value, value.ToLowerInvariant(), key);
             if (category == null) return;
             shameDisplayNames[key] = name; shameUserIds[key] = userId;
