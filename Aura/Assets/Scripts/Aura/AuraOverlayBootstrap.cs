@@ -2082,7 +2082,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var back = MakeButton(header.transform, "← НАЗАД", new Vector2(16, -12), new Vector2(112, 38),
                 () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
             back.GetComponent<Image>().color = new Color(0.24f, 0.15f, 0.34f, 1f);
-            var heading = MakeText(header.transform, "ДОСЬЕ НАРУШИТЕЛЯ", new Vector2(144, -10), new Vector2(500, 42), TextAnchor.MiddleLeft);
+            var heading = MakeText(header.transform, "ДОСЬЕ НАРУШИТЕЛЯ", 21, FontStyle.Bold, new Vector2(144, -10), new Vector2(500, 42), TextAnchor.MiddleLeft);
             heading.fontSize = 21; heading.fontStyle = FontStyle.Bold; heading.color = new Color(0.96f, 0.94f, 1f);
             var close = MakeButton(header.transform, "×", Vector2.zero, new Vector2(42, 38),
                 () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
