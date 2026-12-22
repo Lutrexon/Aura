@@ -352,7 +352,7 @@ namespace Aura
             try
             {
                 var data = JsonUtility.FromJson<AuraPersistentData>(json);
-                if (data == null) { aura = PlayerPrefs.GetInt(SaveKey, 0); return; }
+                if (data == null) { aura = PlayerPrefs.GetInt(GetChannelAuraKey(), 0); return; }
                 aura = data.aura; positiveWordWins = data.positiveWins; negativeWordWins = data.negativeWins;
                 moodPositive = data.moodPositive; moodNegative = data.moodNegative; moodSarcasm = data.moodSarcasm; moodBoredom = data.moodBoredom; moodHype = data.moodHype;
                 moodQuestions = data.moodQuestions; moodCommands = data.moodCommands; moodGreetings = data.moodGreetings; moodEmotes = data.moodEmotes;
@@ -377,7 +377,7 @@ namespace Aura
                 if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
                 if (migratingLegacyData) SavePersistentData();
             }
-            catch (Exception ex) { Debug.LogWarning("Aura save data could not be loaded: " + ex.Message); aura = PlayerPrefs.GetInt(SaveKey, 0); }
+            catch (Exception ex) { Debug.LogWarning("Aura save data could not be loaded: " + ex.Message); aura = PlayerPrefs.GetInt(GetChannelAuraKey(), 0); }
         }
 
         private void ClearShameCorner()
