@@ -153,6 +153,7 @@ namespace Aura
         private GameObject evolutionPanel;
         private InputField channelInput;
         private StreamerAvatarWidget streamerAvatarWidget;
+        private Sprite streamerAvatarPlaceholder;
         private readonly Dictionary<string, Sprite> streamerAvatarCache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> streamerAvatarRequests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private GameObject channelHistoryPanel;
@@ -865,7 +866,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var avatarImage = portraitObject.GetComponent<Image>();
             avatarImage.color = Color.white;
             avatarImage.preserveAspect = true;
-            avatarImage.sprite = CreateStreamerPlaceholderSprite();
+            streamerAvatarPlaceholder = CreateStreamerPlaceholderSprite();
+            avatarImage.sprite = streamerAvatarPlaceholder;
 
             var nick = MakeText(root.transform, "#lui_trix", 17, FontStyle.Bold, new Vector2(96, -20), new Vector2(190, 26), TextAnchor.MiddleLeft);
             nick.color = new Color(0.94f, 0.90f, 1f);
@@ -914,8 +916,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void UpdateStreamerAvatarWidget(string login, string status)
         {
             if (streamerAvatarWidget == null) return;
+            bool channelChanged = !string.Equals(streamerAvatarWidget.ChannelLogin, login, StringComparison.OrdinalIgnoreCase);
             streamerAvatarWidget.SetChannel(login);
             streamerAvatarWidget.SetStatus(status, false);
+            if (channelChanged) streamerAvatarWidget.ResetAvatar(streamerAvatarPlaceholder);
             Sprite cached;
             if (streamerAvatarCache.TryGetValue(login, out cached) && cached != null)
             {
