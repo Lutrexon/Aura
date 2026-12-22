@@ -1947,7 +1947,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             // Targeted identity-based slurs only. Ordinary profanity is deliberately excluded.
             // Separators between letters are tolerated, but matches must not be inside another word.
             string pattern = @"(?<![\p{L}\p{N}])(?:пид(?:о|а)?р(?:ас|ила|ский)?|педик|ниггер|негр|чурка|хач|жид|nigger|нигга|kike|chink|spic|wetback|faggot|fag)(?![\p{L}\p{N}])";
-            string normalized = System.Text.RegularExpressions.Regex.Replace(lower, @"[\s._*\-]+", "");
+            string normalized = System.Text.RegularExpressions.Regex.Replace(lower, @"[^\p{L}\p{N}]+", " ");
             return System.Text.RegularExpressions.Regex.IsMatch(normalized, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
