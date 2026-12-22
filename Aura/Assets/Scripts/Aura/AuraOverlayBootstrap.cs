@@ -86,16 +86,8 @@ namespace Aura
         private static string BuildAuraRankList()
         {
             var lines = new StringBuilder();
-            lines.AppendLine("ОТРИЦАТЕЛЬНАЯ АУРА — 5 СТЕПЕНЕЙ СТРИМЕРСКОГО ПОЗОРА");
-            lines.AppendLine("−1  🤡 Опозорившийся в чате");
-            lines.AppendLine("−5  🥴 Посмешище чата");
-            lines.AppendLine("−10 💀 Кринж эфира");
-            lines.AppendLine("−25 🗑️ Позор стримерского сообщества");
-            lines.AppendLine("−50 ☠️ Легендарный провал трансляции");
-            lines.AppendLine();
-            lines.AppendLine("ПОЛОЖИТЕЛЬНАЯ АУРА — 10 000 РАНГОВ СТРИМЕРА");
-            for (int i = 1; i <= 10000; i++) lines.AppendLine(i.ToString("00000") + "  " + GetAuraRankName(i));
-            return lines.ToString();
+            // Rank names are generated on demand; never build or display a spoiler list.
+            return string.Empty;
         }
 
         private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
@@ -197,7 +189,7 @@ namespace Aura
             var topTitle = MakeText(topAuraPanel.transform, "✦  TWITCH AURA  ✦", 17, FontStyle.Bold, new Vector2(0, -8), new Vector2(580, 28), TextAnchor.MiddleCenter);
             topTitle.rectTransform.anchorMin = new Vector2(0.5f, 1f); topTitle.rectTransform.anchorMax = new Vector2(0.5f, 1f); topTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
             topTitle.color = new Color(0.72f, 0.62f, 1f);
-            auraText = MakeText(topAuraPanel.transform, "АУРА  0", 34, FontStyle.Bold, new Vector2(0, -38), new Vector2(580, 54), TextAnchor.MiddleCenter);
+            auraText = MakeText(topAuraPanel.transform, "АУРА: 0 XP", 34, FontStyle.Bold, new Vector2(0, -38), new Vector2(580, 54), TextAnchor.MiddleCenter);
             auraText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f); auraText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); auraText.rectTransform.pivot = new Vector2(0.5f, 0.5f); auraText.rectTransform.anchoredPosition = new Vector2(0, -7);
             auraCounterTransform = auraText.rectTransform;
             MakeButton(topAuraPanel.transform, "Сбросить до 0", new Vector2(0, -90), new Vector2(150, 26), ResetAura);
@@ -224,7 +216,6 @@ namespace Aura
             auraRemovePhrase = auraRemovePhraseInput.text;
             auraRemovePhraseInput.onValueChanged.AddListener(value => { auraRemovePhrase = value; PlayerPrefs.SetString(AuraRemovePhraseKey, value); });
             MakeButton(panel.transform, "Стоп", new Vector2(396, -156), new Vector2(148, 36), StopChat);
-            achievementText = MakeText(panel.transform, "", 16, FontStyle.Bold, new Vector2(16, -238), new Vector2(520, 26), TextAnchor.MiddleLeft);
             var chatLabel = MakeText(panel.transform, "ЧАТ", 12, FontStyle.Bold, new Vector2(16, -268), new Vector2(520, 28), TextAnchor.MiddleLeft); chatLabel.color = new Color(0.72f, 0.58f, 1f);
             var scrollObject = new GameObject("Chat Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
             scrollObject.transform.SetParent(panel.transform, false);
@@ -250,7 +241,7 @@ namespace Aura
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
-undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · ТВОЙ ПРОГРЕСС", 14, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
+undefined            MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО РАНГА", 12, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
             var progressBackground = new GameObject("Aura XP Bar Background", typeof(RectTransform), typeof(Image));
             progressBackground.transform.SetParent(evolutionPanel.transform, false);
             var progressBackgroundRect = progressBackground.GetComponent<RectTransform>();
@@ -782,7 +773,6 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
             PlayerPrefs.SetInt(SaveKey, 0);
             PlayerPrefs.Save();
             RefreshAura();
-            if (auraCounterTransform != null) auraCounterTransform.localScale = Vector3.one;
             SetStatus("Аура сброшена до 0.");
         }
 
@@ -820,17 +810,15 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
         private void RefreshAura()
         {
             if (auraText != null) auraText.text = "АУРА: " + aura.ToString("N0") + " XP";
-            auraCounterRestScale = Vector3.one;
-            if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
             if (auraStageText == null) return;
 
             if (aura < 0)
             {
-                if (aura <= -50) auraStageText.text = "☠️ Абсолютный позор\\nОтрицательная аура";
-                else if (aura <= -25) auraStageText.text = "🗑️ Безнадёжный случай\\nОтрицательная аура";
-                else if (aura <= -10) auraStageText.text = "💀 Ходячий кринж\\nОтрицательная аура";
-                else if (aura <= -5) auraStageText.text = "🥴 Посмешище чата\\nОтрицательная аура";
-                else auraStageText.text = "🤡 Опозорившийся\\nОтрицательная аура";
+                if (aura <= -50) auraStageText.text = "☠️ Абсолютный позор\nОтрицательная аура";
+                else if (aura <= -25) auraStageText.text = "🗑️ Безнадёжный случай\nОтрицательная аура";
+                else if (aura <= -10) auraStageText.text = "💀 Ходячий кринж\nОтрицательная аура";
+                else if (aura <= -5) auraStageText.text = "🥴 Посмешище чата\nОтрицательная аура";
+                else auraStageText.text = "🤡 Опозорившийся\nОтрицательная аура";
                 if (auraProgressText != null) auraProgressText.text = "Вернись в плюс: " + aura + " XP";
                 if (auraProgressFill != null) auraProgressFill.fillAmount = 0f;
                 return;
@@ -842,7 +830,7 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
             long earnedThisRank = aura - currentRankXp;
             long neededThisRank = Math.Max(1L, nextRankXp - currentRankXp);
             float progress = rank >= 10000 ? 1f : Mathf.Clamp01((float)earnedThisRank / neededThisRank);
-            auraStageText.text = "✦ " + GetAuraRankName(rank) + " ✦\\nРАНГ " + rank.ToString("N0") + " / 10 000";
+            auraStageText.text = "✦ " + GetAuraRankName(rank) + " ✦\nРАНГ " + rank.ToString("N0") + " / 10 000";
             if (auraProgressText != null)
                 auraProgressText.text = rank >= 10000 ? "МАКСИМАЛЬНЫЙ РАНГ · " + aura.ToString("N0") + " XP" :
                     earnedThisRank.ToString("N0") + " / " + neededThisRank.ToString("N0") + " XP до ранга " + (rank + 1).ToString("N0");
