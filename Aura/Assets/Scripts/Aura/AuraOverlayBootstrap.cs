@@ -1930,6 +1930,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
         private string DetectShameCategory(string name, string value, string lower, string key)
         {
+            // Skip any nickname containing "bot" before checking links or spam.
+            if (!string.IsNullOrEmpty(name) && name.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0)
+                return null;
             bool trustedBot = ContainsAny(name.ToLowerInvariant(), new[] { "nightbot", "streamelements", "moobot", "fossabot", "wizebot", "sery_bot" });
             bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
             if (hasLink && !trustedBot) return "link";
