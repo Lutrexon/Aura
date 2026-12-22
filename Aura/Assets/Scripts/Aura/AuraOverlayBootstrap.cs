@@ -62,6 +62,7 @@ namespace Aura
         private ScrollRect chatScroll;
         private readonly Dictionary<string, Sprite> avatarCache = new Dictionary<string, Sprite>();
         private readonly HashSet<string> avatarRequests = new HashSet<string>();
+        private readonly Dictionary<string, float> avatarRetryAfter = new Dictionary<string, float>();
         private Text achievementText;
         private int aura;
         private bool isConnecting;
@@ -71,6 +72,13 @@ namespace Aura
 
         private void Awake()
         {
+            // Keep the Unity player loop alive while another application is focused.
+            // This lets queued Twitch messages update the overlay and avatar requests
+            // finish without requiring the user to switch back to the game.
+            Application.runInBackground = true;
+            Application.backgroundLoadingPriority = ThreadPriority.Normal;
+            Application.targetFrameRate = 30;
+
             aura = PlayerPrefs.GetInt(SaveKey, 0);
             BuildUi();
             RefreshAura();
@@ -490,7 +498,15 @@ namespace Aura
             string nameMarkup = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
             messageText.text = (string.IsNullOrEmpty(badges) ? "" : "<b>" + EscapeRichText(badges) + "</b> ") + "<b>" + nameMarkup + "</b>: " + safeBody;
             var textLayout = textObject.GetComponent<LayoutElement>(); textLayout.flexibleWidth = 1; textLayout.minWidth = 100;
-            if (!string.IsNullOrEmpty(userId) && !avatarCache.ContainsKey(userId) && avatarRequests.Add(userId)) _ = LoadAvatar(userId, avatarObject.GetComponent<Image>());
+            if (!string.IsNullOrEmpty(userId) && !avatarCache.ContainsKey(userId) && !avatarRequests.Contains(userId))
+            {
+                float retryAt;
+                if (!avatarRetryAfter.TryGetValue(userId, out retryAt) || Time.unscaledTime >= retryAt)
+                {
+                    avatarRequests.Add(userId);
+                    _ = LoadAvatar(userId, avatarObject.GetComponent<Image>());
+                }
+            }
             if (chatRowsRoot.childCount > 60) Destroy(chatRowsRoot.GetChild(0).gameObject);
             Canvas.ForceUpdateCanvases();
             chatScroll.verticalNormalizedPosition = 0f;
@@ -520,7 +536,13 @@ namespace Aura
                 }
             }
             catch (Exception ex) { Debug.LogWarning("Aura avatar load failed: " + ex.Message); }
-            finally { avatarRequests.Remove(userId); }
+            catch (Exception ex) { Debug.LogWarning("Aura avatar load failed: " + ex.Message); }
+            finally
+            {
+                avatarRequests.Remove(userId);
+                if (!avatarCache.ContainsKey(userId))
+                    avatarRetryAfter[userId] = Time.unscaledTime + 30f;
+            }
         }
 
         [Serializable] private class TwitchUsersResponse { public TwitchUserData[] data; }
