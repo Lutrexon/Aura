@@ -1928,50 +1928,55 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             return openings[a] + " " + details[b] + "." + endings[c];
         }
 
-        private void AnalyzeShameCorner(string displayName, string message, string userId)
+        private string DetectShameCategory(string name, string value, string lower, string key)
         {
-            string name = (displayName ?? "").Trim();
-            string value = (message ?? "").Trim();
-            if (name.Length == 0 || value.Length == 0) return;
-            string key = string.IsNullOrEmpty(userId) ? name : userId;
-            string lower = value.ToLowerInvariant();
-            string category = null;
             bool trustedBot = ContainsAny(name.ToLowerInvariant(), new[] { "nightbot", "streamelements", "moobot", "fossabot", "wizebot", "sery_bot" });
             bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
-            if (hasLink && !trustedBot) category = "link";
-            else
-            {
-                string previous;
-                int repeats;
-                if (lastUserMessages.TryGetValue(key, out previous) && string.Equals(previous, value, StringComparison.OrdinalIgnoreCase))
-                    repeatedUserMessages.TryGetValue(key, out repeats);
-                else repeats = 0;
-                repeats++;
-                lastUserMessages[key] = value;
-                repeatedUserMessages[key] = repeats;
-                if (repeats >= 3) category = "spam";
-                else if ((value.Contains("?") || value.Contains("？")) &&
-                    (value.Length <= 18 || ContainsAny(lower, new[] { "что это", "а что", "как так", "почему не", "зачем", "кто это" })))
-                    category = "question";
-                else if (ContainsAny(lower, new[] { "клоун", "плачь", "лол ты", "изи", "слабак", "ботяра", "skill issue", "тупишь", "🤡", "глупая шутка", "это шутка", "анекдот", "смешно же", "ха-ха, очень" }))
-                    category = "troll";
-            }
+            if (hasLink && !trustedBot) return "link";
+            string previous; int repeats = 0;
+            if (lastUserMessages.TryGetValue(key, out previous) && string.Equals(previous, value, StringComparison.OrdinalIgnoreCase)) repeatedUserMessages.TryGetValue(key, out repeats);
+            else repeatedUserMessages[key] = 0;
+            repeats++; lastUserMessages[key] = value; repeatedUserMessages[key] = repeats;
+            if (repeats >= 3) return "spam";
+            int letters = 0, upper = 0;
+            for (int i = 0; i < value.Length; i++) if (char.IsLetter(value[i])) { letters++; if (char.IsUpper(value[i])) upper++; }
+            if (letters >= 10 && upper >= 8 && upper / (float)letters >= 0.78f) return "caps";
+            if (ContainsAny(lower, new[] { "идиот", "дебил", "тупой", "заткнись", "сдохни", "урод", "мразь", "пошёл нах", "пошел нах", "fuck you", "kys" })) return "toxic";
+            if (ContainsAny(lower, new[] { "подпишись на мой", "мой канал", "заходите ко мне", "мой twitch", "мой youtube", "промокод", "реферальная ссылка" })) return "promo";
+            if (ContainsAny(lower, new[] { "бесплатный nitro", "забери приз", "выиграл приз", "раздача ключей", "легкие деньги", "лёгкие деньги", "удвою деньги", "скинь пароль", "free nitro" })) return "scam";
+            if (ContainsAny(lower, new[] { "спойлер", "в конце умр", "на самом деле убийца", "финал такой", "босс окажется" })) return "spoiler";
+            if (ContainsAny(lower, new[] { "удали игру", "закрой стрим", "ты обязан", "делай как я", "играй нормально", "поставь это", "не туда пошёл", "не туда пошел" })) return "backseat";
+            if (ContainsAny(lower, new[] { "ответь мне", "почему игноришь", "читай чат", "заметь меня", "ответь сейчас", "ну ответь" })) return "demand";
+            if (ContainsAny(lower, new[] { "клоун", "плачь", "лол ты", "слабак", "ботяра", "skill issue", "тупишь", "🤡" })) return "troll";
+            if (ContainsAny(lower, new[] { "разбань", "дай модера", "дай вип", "дай vip", "дай админку", "сделай модером" })) return "privilege";
+            if (ContainsAny(lower, new[] { "все против", "давайте его", "накиньтесь", "затравим", "идите к нему", "завалите его" })) return "harassment";
+            if (ContainsAny(lower, new[] { "спорим ты не", "бьюсь об заклад", "слабо сделать", "докажи что", "не слабо ли" })) return "bait";
+            if (ContainsAny(lower, new[] { "кто со мной в дискорд", "пишите в лс", "напиши мне в личку", "го в личку", "добавь меня в друзья" })) return "offplatform";
+            if (value.StartsWith("!") && value.Length > 1 && repeats >= 2) return "command";
+            if (ContainsAny(lower, new[] { "kekw kekw kekw", "lul lul lul", "pog pog pog", "😂😂😂😂", "🤣🤣🤣🤣", "💀💀💀💀" })) return "emoteflood";
+            if (value.Length >= 420) return "wall";
+            if (ContainsAny(lower, new[] { "копирую:", "копипаста", "copypasta", "скопировал", "вставляю текст" })) return "copy";
+            if (ContainsAny(lower, new[] { "я лучше всех", "я профессионал", "я эксперт", "как человек с опытом", "я 20 лет играю" })) return "expert";
+            if (ContainsAny(lower, new[] { "это провал", "все тупые", "никто не умеет", "сейчас всех научу", "вы ничего не понимаете" })) return "provoker";
+            return null;
+        }
+
+        private void AnalyzeShameCorner(string displayName, string message, string userId)
+        {
+            string name = (displayName ?? "").Trim(); string value = (message ?? "").Trim();
+            if (name.Length == 0 || value.Length == 0) return;
+            string key = string.IsNullOrEmpty(userId) ? name : userId;
+            string category = DetectShameCategory(name, value, value.ToLowerInvariant(), key);
             if (category == null) return;
-            shameDisplayNames[key] = name;
-            shameUserIds[key] = userId;
-            int count;
-            shameCounts.TryGetValue(key, out count);
-            shameCounts[key] = count + 1;
-            shameCategories[key] = category;
-            shameReasons[key] = BuildShameReason(category, value, key + count);
+            shameDisplayNames[key] = name; shameUserIds[key] = userId;
+            int count; shameCounts.TryGetValue(key, out count); shameCounts[key] = count + 1;
+            shameCategories[key] = category; shameReasons[key] = BuildShameReason(category, value, key + count);
             List<string> evidence;
             if (!shameEvidence.TryGetValue(key, out evidence)) { evidence = new List<string>(); shameEvidence[key] = evidence; }
             evidence.Add(DateTime.Now.ToString("HH:mm:ss") + " · " + category + " · " + value);
             if (evidence.Count > 30) evidence.RemoveAt(0);
-            RefreshShameCorner();
-            SavePersistentData();
+            RefreshShameCorner(); SavePersistentData();
         }
-
         private void RefreshShameCorner()
         {
             if (shameCornerRowsRoot == null) return;
