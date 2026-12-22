@@ -157,8 +157,8 @@ namespace Aura
         private Image auraProgressFill;
         private float auraProgressTarget;
         private float auraProgressVelocity;
-        private static readonly Color auraProgressStartColor = new Color(0.92f, 0.20f, 0.24f, 1f);
-        private static readonly Color auraProgressEndColor = new Color(0.20f, 0.78f, 0.38f, 1f);
+        private static readonly Color auraProgressStartColor = new Color(0.545f, 0.361f, 0.965f, 1f);
+        private static readonly Color auraProgressEndColor = new Color(0.545f, 0.361f, 0.965f, 1f);
         private Sprite auraProgressSprite;
         private GameObject connectionTabContent;
         private GameObject phrasesChatTabContent;
@@ -206,6 +206,7 @@ namespace Aura
         private readonly List<Image> auraLabTabImages = new List<Image>();
         private Text auraLabDetailText;
         private GameObject wordArenaPanel;
+        private GameObject wordArenaEntryButton;
         private Text wordArenaStatsText;
         private Image wordArenaAdvantageFill;
         private Coroutine wordArenaAnimation;
@@ -330,7 +331,7 @@ namespace Aura
                 }
 
                 auraProgressFill.fillAmount = nextFill;
-                auraProgressFill.color = Color.Lerp(auraProgressStartColor, auraProgressEndColor, nextFill);
+                auraProgressFill.color = new Color(0.545f, 0.361f, 0.965f, 1f);
                 auraProgressFill.SetVerticesDirty();
             }
 
@@ -446,11 +447,10 @@ namespace Aura
             chatScroll = scrollObject.GetComponent<ScrollRect>();
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(phrasesChatTabContent.transform, "F1 — скрыть/показать панели. Сбор ауры продолжится в фоне.", 11, FontStyle.Italic, new Vector2(16, -542), new Vector2(520, 20), TextAnchor.MiddleLeft);
-            MakeButton(phrasesChatTabContent.transform, "⚔  АРЕНА СЛОВ  →", new Vector2(372, -8), new Vector2(164, 30), () => { if (wordArenaPanel != null) wordArenaPanel.SetActive(true); RefreshWordArena(); });
-            wordArenaPanel = MakePanel(phrasesChatTabContent.transform, "Word Battle Arena", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.035f, 0.025f, 0.075f, 1f));
+            wordArenaPanel = MakePanel(canvasObject.transform, "Word Battle Arena", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.035f, 0.025f, 0.075f, 1f));
             var arenaRect = wordArenaPanel.GetComponent<RectTransform>();
             arenaRect.anchorMin = Vector2.zero; arenaRect.anchorMax = Vector2.one; arenaRect.offsetMin = Vector2.zero; arenaRect.offsetMax = Vector2.zero;
-            MakeButton(wordArenaPanel.transform, "←  НАЗАД К ФРАЗАМ", new Vector2(16, -10), new Vector2(190, 34), () => wordArenaPanel.SetActive(false));
+            MakeButton(wordArenaPanel.transform, "←  НА ГЛАВНУЮ", new Vector2(28, -22), new Vector2(190, 42), () => wordArenaPanel.SetActive(false));
             var arenaTitle = MakeText(wordArenaPanel.transform, "⚔  АРЕНА БИТВЫ СЛОВ  ⚔", 22, FontStyle.Bold, new Vector2(18, -62), new Vector2(520, 42), TextAnchor.MiddleCenter);
             arenaTitle.color = new Color(0.88f, 0.72f, 1f);
             MakeText(wordArenaPanel.transform, "ДВА СЛОВА. ОДИН ЧАТ. КТО ЗАБЕРЁТ ПЕРЕВЕС?", 11, FontStyle.Bold, new Vector2(18, -105), new Vector2(520, 24), TextAnchor.MiddleCenter).color = new Color(0.62f, 0.54f, 0.78f);
@@ -476,6 +476,7 @@ namespace Aura
             evolutionPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
+            wordArenaEntryButton = MakeButton(evolutionPanel.transform, "⚔  АРЕНА СЛОВ  →", new Vector2(34, -355), new Vector2(452, 42), () => { if (wordArenaPanel != null) { wordArenaPanel.SetActive(true); wordArenaPanel.transform.SetAsLastSibling(); RefreshWordArena(); } });
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
 MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО РАНГА", 12, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
             // Filled UI Images need an explicit sprite so Unity can generate the fill mesh.
@@ -1422,8 +1423,15 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             headerRect.anchoredPosition = Vector2.zero; headerRect.sizeDelta = new Vector2(0, 62);
             var heading = MakeText(header.transform, "✦  AURA LAB  /  50 ИНСТРУМЕНТОВ", 21, FontStyle.Bold, new Vector2(20, -8), new Vector2(600, 42), TextAnchor.MiddleLeft);
             heading.color = new Color(0.86f, 0.73f, 1f);
-            MakeButton(header.transform, "—", new Vector2(850, -13), new Vector2(42, 34), () => SetAuraLabMinimized(!auraLabMinimized));
-            MakeButton(header.transform, "×", new Vector2(900, -13), new Vector2(42, 34), ToggleAuraLab);
+            var headerControls = new GameObject("Header Controls", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerControls.transform.SetParent(header.transform, false);
+            var controlsRect = headerControls.GetComponent<RectTransform>();
+            controlsRect.anchorMin = new Vector2(1, 0.5f); controlsRect.anchorMax = new Vector2(1, 0.5f); controlsRect.pivot = new Vector2(1, 0.5f);
+            controlsRect.anchoredPosition = new Vector2(-14, 0); controlsRect.sizeDelta = new Vector2(104, 42);
+            var controlsLayout = headerControls.GetComponent<HorizontalLayoutGroup>();
+            controlsLayout.spacing = 8; controlsLayout.childAlignment = TextAnchor.MiddleRight; controlsLayout.childControlWidth = false; controlsLayout.childControlHeight = false; controlsLayout.childForceExpandWidth = false; controlsLayout.childForceExpandHeight = false;
+            MakeButton(headerControls.transform, "—", Vector2.zero, new Vector2(46, 34), () => SetAuraLabMinimized(!auraLabMinimized));
+            MakeButton(headerControls.transform, "×", Vector2.zero, new Vector2(46, 34), ToggleAuraLab);
             var drag = auraLabPanel.AddComponent<AuraLabWindowDrag>();
             drag.target = auraLabWindowRect;
             drag.canvas = canvas;
@@ -1453,8 +1461,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var scroll = navObject.GetComponent<ScrollRect>();
             scroll.viewport = viewportRect; scroll.content = auraLabContentRect; scroll.horizontal = false; scroll.vertical = true;
-            scroll.scrollSensitivity = 85f;
-            scroll.decelerationRate = 0.12f;
+            scroll.scrollSensitivity = 20f;
+            scroll.decelerationRate = 0.08f;
+            scroll.inertia = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
             string[] labIcons = {
                 "◉", "☺", "♥", "☯", "☾", "⚡", "⚠", "♡", "?", "⌘",
                 "✦", "☀", "✚", "◆", "◷", "◉", "▤", "♧", "⚑", "★",
@@ -1512,8 +1522,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             auraLabDetailText.rectTransform.anchorMin = new Vector2(0, 0); auraLabDetailText.rectTransform.anchorMax = new Vector2(1, 1);
             auraLabDetailText.rectTransform.offsetMin = new Vector2(18, 14); auraLabDetailText.rectTransform.offsetMax = new Vector2(-18, -48);
             auraLabDetailText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            auraLabDetailText.verticalOverflow = VerticalWrapMode.Truncate;
-            auraLabDetailText.resizeTextForBestFit = true;
+            auraLabDetailText.verticalOverflow = VerticalWrapMode.Overflow;
+            auraLabDetailText.resizeTextForBestFit = false;
             auraLabDetailText.resizeTextMinSize = 12; auraLabDetailText.resizeTextMaxSize = 16;
 
             auraLabResizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
@@ -1677,7 +1687,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     else detail = "Сообщений: " + moodMessageTotal + "\nАктивных участников: " + chatterCounts.Count + "\nПри малой выборке оценка нестабильна.";
                     break;
             }
-            auraLabDetailText.text = "✦  " + title.ToUpperInvariant() + "  ✦\n\n" + description + "\n\n" + detail + "\n\nДанные текущей сессии · сбрасываются при перезапуске.";
+            auraLabDetailText.text = "✦  " + title.ToUpperInvariant() + "  ✦\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nО ЧЁМ ЭТОТ МОДУЛЬ\n" + description + "\n\nТЕКУЩИЕ ПОКАЗАТЕЛИ\n" + detail + "\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nДанные текущей сессии · сбрасываются при перезапуске.";
         }
 
         private void SetLeftTab(int selectedTab)
