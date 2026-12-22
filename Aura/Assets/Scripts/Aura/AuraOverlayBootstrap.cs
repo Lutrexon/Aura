@@ -55,6 +55,7 @@ namespace Aura
         private Task receiveTask;
         private Canvas canvas;
         private GameObject panel;
+        private GameObject evolutionPanel;
         private InputField channelInput;
         private InputField auraPhraseInput;
         private InputField auraRemovePhraseInput;
@@ -114,7 +115,11 @@ namespace Aura
         private void Update()
         {
             if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame && panel != null)
-                panel.SetActive(!panel.activeSelf);
+            {
+                bool showPanels = !panel.activeSelf;
+                panel.SetActive(showPanels);
+                if (evolutionPanel != null) evolutionPanel.SetActive(showPanels);
+            }
 
             while (mainThreadQueue.TryDequeue(out var action))
                 action?.Invoke();
@@ -188,7 +193,7 @@ namespace Aura
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(panel.transform, "F1 — скрыть/показать чат. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
 
-            var evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(285, -115), new Vector2(520, 650), new Color(0.025f, 0.018f, 0.075f, 0.97f));
+            evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(285, -115), new Vector2(520, 650), new Color(0.025f, 0.018f, 0.075f, 0.97f));
             evolutionPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
