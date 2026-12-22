@@ -152,6 +152,8 @@ namespace Aura
         private GameObject panel;
         private GameObject evolutionPanel;
         private InputField channelInput;
+        private GameObject channelHistoryPanel;
+        private const string ChannelHistoryKey = "Aura.Twitch.ChannelHistory.v1";
         private InputField auraPhraseInput;
         private InputField auraRemovePhraseInput;
         private string auraRemovePhrase = "-1000 аура";
@@ -554,7 +556,8 @@ namespace Aura
             channelInput = MakeInput(connectionTabContent.transform, PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl), new Vector2(16, -86), new Vector2(370, 42));
             MakeButton(connectionTabContent.transform, "Подключить", new Vector2(396, -86), new Vector2(148, 42), StartChat);
             MakeButton(connectionTabContent.transform, "Стоп", new Vector2(396, -136), new Vector2(148, 36), StopChat);
-            MakeText(connectionTabContent.transform, "Вставь URL popout-чата или имя канала.", 12, FontStyle.Italic, new Vector2(16, -142), new Vector2(360, 28), TextAnchor.MiddleLeft);
+            MakeButton(connectionTabContent.transform, "▾  ИСТОРИЯ КАНАЛОВ", new Vector2(16, -136), new Vector2(370, 36), ToggleChannelHistory);
+            MakeText(connectionTabContent.transform, "Ранее введённые ссылки сохраняются автоматически.", 12, FontStyle.Italic, new Vector2(16, -180), new Vector2(520, 24), TextAnchor.MiddleLeft);
 
             phrasesChatTabContent = new GameObject("Phrases And Chat Tab Content", typeof(RectTransform));
             phrasesChatTabContent.transform.SetParent(panel.transform, false);
@@ -813,6 +816,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 RefreshAura(); RefreshWordArena(); RefreshChatStats(); RefreshShameCorner(); RefreshBanwordCorner(); RefreshGoodCorner(); RefreshAuraLab();
             }
 
+            // Keep a reusable history of previously entered Twitch chat links/channels.
+            SaveChannelToHistory(channelInput != null ? channelInput.text.Trim() : requestedChannel);
             // Save the exact input, so the last selected channel is restored on next launch.
             PlayerPrefs.SetString(ChannelKey, channelInput != null ? channelInput.text.Trim() : DefaultChannelUrl);
             auraPhrase = auraPhraseInput != null ? auraPhraseInput.text.Trim() : auraPhrase;
@@ -829,6 +834,73 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             joinRequested = false;
             SetStatus("Подключение к #" + currentChannel + "…");
             receiveTask = ConnectAndReceive(cancellation.Token);
+        }
+
+
+        private List<string> GetChannelHistory()
+        {
+            var result = new List<string>();
+            string raw = PlayerPrefs.GetString(ChannelHistoryKey, "");
+            if (string.IsNullOrEmpty(raw)) return result;
+            string[] entries = raw.Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string entry in entries)
+            {
+                string value = entry.Trim();
+                if (!string.IsNullOrEmpty(value) && !result.Contains(value)) result.Add(value);
+            }
+            return result;
+        }
+
+        private void SaveChannelToHistory(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            var history = GetChannelHistory();
+            history.RemoveAll(item => item.Equals(value, StringComparison.OrdinalIgnoreCase));
+            history.Insert(0, value);
+            if (history.Count > 20) history.RemoveRange(20, history.Count - 20);
+            PlayerPrefs.SetString(ChannelHistoryKey, string.Join("\\n", history.ToArray()));
+            PlayerPrefs.Save();
+            if (channelHistoryPanel != null && channelHistoryPanel.activeSelf) ShowChannelHistory();
+        }
+
+        private void ToggleChannelHistory()
+        {
+            if (channelHistoryPanel != null && channelHistoryPanel.activeSelf)
+            {
+                channelHistoryPanel.SetActive(false);
+                return;
+            }
+            ShowChannelHistory();
+        }
+
+        private void ShowChannelHistory()
+        {
+            if (channelHistoryPanel != null) Destroy(channelHistoryPanel);
+            channelHistoryPanel = MakePanel(connectionTabContent.transform, "Channel History", new Vector2(0, 1), new Vector2(0, 1),
+                new Vector2(16, -180), new Vector2(528, 300), new Color(0.055f, 0.035f, 0.10f, 0.99f));
+            channelHistoryPanel.transform.SetAsLastSibling();
+            MakeText(channelHistoryPanel.transform, "ВЫБЕРИ РАНЕЕ ИСПОЛЬЗОВАННЫЙ КАНАЛ", 12, FontStyle.Bold,
+                new Vector2(12, -8), new Vector2(500, 24), TextAnchor.MiddleLeft);
+            var history = GetChannelHistory();
+            if (history.Count == 0)
+            {
+                MakeText(channelHistoryPanel.transform, "История пока пуста. Подключи любой канал — он появится здесь.",
+                    12, FontStyle.Italic, new Vector2(12, -42), new Vector2(500, 42), TextAnchor.MiddleLeft);
+                return;
+            }
+            int visible = Mathf.Min(history.Count, 7);
+            for (int i = 0; i < visible; i++)
+            {
+                string saved = history[i];
+                int row = i;
+                MakeButton(channelHistoryPanel.transform, saved, new Vector2(12, -38 - row * 36),
+                    new Vector2(500, 32), () =>
+                    {
+                        if (channelInput != null) channelInput.text = saved;
+                        if (channelHistoryPanel != null) channelHistoryPanel.SetActive(false);
+                        SetStatus("Выбран канал из истории. Нажми «Подключить».");
+                    });
+            }
         }
 
         private bool TryGetChannel(string value, out string channel)
