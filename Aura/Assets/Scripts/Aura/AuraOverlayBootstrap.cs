@@ -105,6 +105,9 @@ namespace Aura
         private Text auraProgressText;
         private Image auraProgressFill;
         private float auraProgressTarget;
+        private float auraProgressVelocity;
+        private static readonly Color auraProgressStartColor = new Color(0.92f, 0.20f, 0.24f, 1f);
+        private static readonly Color auraProgressEndColor = new Color(0.20f, 0.78f, 0.38f, 1f);
         private Sprite auraProgressSprite;
         private GameObject connectionTabContent;
         private GameObject phrasesChatTabContent;
@@ -169,17 +172,25 @@ namespace Aura
 
             if (auraProgressFill != null)
             {
-                float nextFill = Mathf.MoveTowards(
+                // SmoothDamp keeps the bar fluid when it fills and when it resets on rank-up.
+                float nextFill = Mathf.SmoothDamp(
                     auraProgressFill.fillAmount,
                     auraProgressTarget,
-                    Time.unscaledDeltaTime * 1.35f
+                    ref auraProgressVelocity,
+                    0.16f,
+                    Mathf.Infinity,
+                    Time.unscaledDeltaTime
                 );
 
-                if (!Mathf.Approximately(auraProgressFill.fillAmount, nextFill))
+                if (Mathf.Abs(nextFill - auraProgressTarget) < 0.001f)
                 {
-                    auraProgressFill.fillAmount = nextFill;
-                    auraProgressFill.SetVerticesDirty();
+                    nextFill = auraProgressTarget;
+                    auraProgressVelocity = 0f;
                 }
+
+                auraProgressFill.fillAmount = nextFill;
+                auraProgressFill.color = Color.Lerp(auraProgressStartColor, auraProgressEndColor, nextFill);
+                auraProgressFill.SetVerticesDirty();
             }
 
             while (mainThreadQueue.TryDequeue(out var action))
