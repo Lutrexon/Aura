@@ -245,6 +245,8 @@ namespace Aura
         private GameObject auraLabResizeHandle;
         private Text chatMoodText;
         private readonly List<string> recentChatMessages = new List<string>();
+        // Complete transcript for this connection only; never capped or restored from disk.
+        private readonly List<string> streamChatMessages = new List<string>();
         private int moodPositive, moodNegative, moodSarcasm, moodBoredom, moodHype, moodQuestions, moodCommands, moodGreetings, moodEmotes, moodStreamerPositive, moodStreamerNegative, moodToxicity;
         private int moodMessageTotal;
         private int selectedLabPage;
@@ -840,6 +842,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (string.IsNullOrEmpty(auraPhrase)) auraPhrase = "+1000 аура";
             PlayerPrefs.SetString(AuraPhraseKey, auraPhrase);
             PlayerPrefs.Save();
+
+            // A new connection starts a clean transcript for the Topics tab.
+            streamChatMessages.Clear();
+            RefreshChatTopics();
 
             // Finish the previous receive loop before starting another socket.
             if (cancellation != null)
@@ -1629,6 +1635,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             moodMessageTotal++;
             recentChatMessages.Add(value);
             if (recentChatMessages.Count > 120) recentChatMessages.RemoveAt(0);
+            streamChatMessages.Add(value);
             RefreshChatTopics();
             bool positive = ContainsAny(lower, new[] { "круто", "класс", "имба", "топ", "люблю", "спасибо", "молодец", "красава", "хорош", "nice", "great", "pog", "love", "супер", "легенда", "❤", "❤️", "💜" });
             bool negative = ContainsAny(lower, new[] { "плохо", "ужас", "отстой", "скучно", "надоел", "слаб", "позор", "кринж", "trash", "bad", "boring", "hate", "душно", "фу" });
@@ -1655,9 +1662,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void RefreshChatTopics()
         {
             if (topicSummaryText == null) return;
-            if (recentChatMessages.Count == 0)
+            if (streamChatMessages.Count == 0)
             {
-                topicSummaryText.text = "ПОКА НЕТ ДАННЫХ\n\nПодключи чат — здесь появятся основные темы, вопросы и интересы зрителей.";
+                topicSummaryText.text = "НОВЫЙ СТРИМ · ИСТОРИЯ ПОКА ПУСТА\n\nВкладка собирает все сообщения с момента подключения. При следующем подключении история начнётся заново.";
                 return;
             }
 
@@ -1666,9 +1673,19 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }, StringComparer.OrdinalIgnoreCase);
             var allTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var questionTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < recentChatMessages.Count; i++)
+            int questionMessageCount = 0;
+            int laughMessageCount = 0;
+            var laughExamples = new List<string>();
+            for (int i = 0; i < streamChatMessages.Count; i++)
             {
-                string message = recentChatMessages[i] ?? "";
+                string message = streamChatMessages[i] ?? "";
+                string lowerMessage = message.ToLowerInvariant();
+                if (message.Contains("?") || message.Contains("？")) questionMessageCount++;
+                if (ContainsAny(lowerMessage, new[] { "ахах", "хах", "хех", "лол", "ору", "смешно", "угар", "кек", "lmao", "lol", "rofl", "kekw", "lul", "😂", "🤣", "💀", "omegalul" }))
+                {
+                    laughMessageCount++;
+                    if (laughExamples.Count < 4) { string sample = message.Replace("\r", " ").Replace("\n", " "); if (sample.Length > 105) sample = sample.Substring(0, 102) + "…"; laughExamples.Add(sample); }
+                }
                 string[] words = System.Text.RegularExpressions.Regex.Split(message.ToLowerInvariant(), @"[^\p{L}\p{N}_]+");
                 bool question = message.Contains("?") || message.Contains("？");
                 for (int j = 0; j < words.Length; j++)
@@ -1686,7 +1703,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var questions = new List<KeyValuePair<string, int>>(questionTopics);
             questions.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
             var output = new StringBuilder();
-            output.Append("ГЛАВНЫЕ ТЕМЫ ПОСЛЕДНИХ ").Append(recentChatMessages.Count).Append(" СООБЩЕНИЙ\n");
+            output.Append("ИТОГ ВСЕГО СТРИМА · ").Append(streamChatMessages.Count).Append(" СООБЩЕНИЙ\n");
+            output.Append("Вопросов в чате: ").Append(questionMessageCount).Append(" · Сообщений с маркерами смеха: ").Append(laughMessageCount).Append("\n\n");
+            output.Append("О ЧЁМ ГОВОРИЛИ\n");
             if (ranked.Count == 0) output.Append("Пока не удалось выделить устойчивые темы. Чат общается короткими репликами или эмотами.\n");
             else
             {
@@ -1695,7 +1714,11 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     output.Append("• ").Append(ranked[i].Key).Append("  — ").Append(ranked[i].Value).Append(" упомин.\n");
             }
 
-            output.Append("\nЧТО ИНТЕРЕСУЕТ ЗРИТЕЛЕЙ (ПО ВОПРОСАМ)\n");
+            output.Append("\nНАД ЧЕМ СМЕЯЛИСЬ / КАК РЕАГИРОВАЛИ\n");
+            if (laughExamples.Count == 0) output.Append("Явных маркеров смеха пока не найдено.\n");
+            else for (int i = 0; i < laughExamples.Count; i++) output.Append("• «").Append(laughExamples[i]).Append("»\n");
+
+            output.Append("\nЧТО ИНТЕРЕСОВАЛО ЗРИТЕЛЕЙ (ВОПРОСЫ)\n");
             if (questions.Count == 0) output.Append("Явных вопросов пока мало.\n");
             else
             {
@@ -1704,17 +1727,17 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     output.Append("• ").Append(questions[i].Key).Append("  — ").Append(questions[i].Value).Append(" упомин. в вопросах\n");
             }
 
-            output.Append("\nПОСЛЕДНИЙ КОНТЕКСТ\n");
+            output.Append("\nПОСЛЕДНИЕ РЕПЛИКИ ДЛЯ КОНТЕКСТА\n");
             int shown = 0;
-            for (int i = recentChatMessages.Count - 1; i >= 0 && shown < 5; i--)
+            for (int i = streamChatMessages.Count - 1; i >= 0 && shown < 5; i--)
             {
-                string sample = (recentChatMessages[i] ?? "").Replace("\r", " ").Replace("\n", " ");
+                string sample = (streamChatMessages[i] ?? "").Replace("\r", " ").Replace("\n", " ");
                 if (sample.Length > 112) sample = sample.Substring(0, 109) + "…";
                 if (sample.Length == 0) continue;
                 output.Append("• ").Append(sample).Append("\n");
                 shown++;
             }
-            output.Append("\nОбновляется автоматически. Темы определяются по повторяющимся словам и вопросам — это ориентир, а не полноценное понимание смысла.");
+            output.Append("\nВся история этого подключения учитывается целиком. Темы и смех выделяются по словам и эмотам, поэтому сводка ориентировочная.");
             topicSummaryText.text = output.ToString();
         }
 
