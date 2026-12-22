@@ -320,9 +320,6 @@ namespace Aura
             var color = tags.ContainsKey("color") ? tags["color"] : "";
             var badges = tags.ContainsKey("badges") ? FormatBadges(tags["badges"]) : "";
             var message = line.Substring(bodyStart + 2);
-            var safeName = EscapeRichText(displayName);
-            var safeMessage = EscapeRichText(message);
-            var coloredName = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
             string userId = tags.ContainsKey("user-id") ? tags["user-id"] : "";
             mainThreadQueue.Enqueue(() => AddChatMessage(displayName, color, badges, message, userId));
             if (message.IndexOf("+1000 аура", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -453,7 +450,7 @@ namespace Aura
             var row = new GameObject("Chat Message", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(chatRowsRoot, false);
             var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
-            rowLayout.spacing = 8; rowLayout.childAlignment = TextAnchor.MiddleLeft; rowLayout.childControlHeight = true; rowLayout.childControlWidth = false; rowLayout.childForceExpandHeight = false; rowLayout.childForceExpandWidth = false;
+            rowLayout.spacing = 8; rowLayout.childAlignment = TextAnchor.MiddleLeft; rowLayout.childControlHeight = true; rowLayout.childControlWidth = true; rowLayout.childForceExpandHeight = false; rowLayout.childForceExpandWidth = false;
             row.GetComponent<LayoutElement>().minHeight = 42;
             var avatarObject = new GameObject("Avatar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             avatarObject.transform.SetParent(row.transform, false);
