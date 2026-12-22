@@ -117,6 +117,9 @@ namespace Aura
         private Image topChattersTabImage;
         private Text topPhrasesText;
         private Text topChattersText;
+        private RectTransform topPhrasesRowsRoot;
+        private RectTransform topChattersRowsRoot;
+        private readonly Dictionary<string, string> chatterUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> phraseCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> chatterCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> phraseDisplay = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -756,7 +759,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void AddChatMessage(string displayName, string color, string badges, string message, string userId)
         {
             if (chatRowsRoot == null) return;
-            RecordChatStats(displayName, message);
+            RecordChatStats(displayName, message, userId);
             var row = new GameObject("Chat Message", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(chatRowsRoot, false);
             var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
@@ -944,14 +947,49 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
             var headingText = MakeText(rootObject.transform, heading, 13, FontStyle.Bold, new Vector2(16, -12), new Vector2(520, 28), TextAnchor.MiddleLeft);
             headingText.color = new Color(0.72f, 0.58f, 1f);
-            contentText = MakeText(rootObject.transform, "Пока нет данных. Статистика собирается после подключения к чату.", 15, FontStyle.Normal, new Vector2(20, -52), new Vector2(510, 450), TextAnchor.UpperLeft);
-            contentText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            contentText.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var scrollObject = new GameObject("Leaderboard Scroll", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
+            scrollObject.transform.SetParent(rootObject.transform, false);
+            var scrollRect = scrollObject.GetComponent<RectTransform>();
+            scrollRect.anchorMin = new Vector2(0, 1); scrollRect.anchorMax = new Vector2(0, 1); scrollRect.pivot = new Vector2(0, 1);
+            scrollRect.anchoredPosition = new Vector2(12, -48); scrollRect.sizeDelta = new Vector2(536, 466);
+            scrollObject.GetComponent<Image>().color = new Color(0.055f, 0.043f, 0.095f, 0.9f);
+            scrollObject.GetComponent<Mask>().showMaskGraphic = false;
+
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
+            viewport.transform.SetParent(scrollObject.transform, false);
+            var viewportRect = viewport.GetComponent<RectTransform>();
+            viewportRect.anchorMin = Vector2.zero; viewportRect.anchorMax = Vector2.one;
+            viewportRect.offsetMin = Vector2.zero; viewportRect.offsetMax = Vector2.zero;
+            viewport.GetComponent<Image>().color = Color.white;
+            viewport.GetComponent<Mask>().showMaskGraphic = false;
+
+            var content = new GameObject("Rows", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            var contentRect = content.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0, 1); contentRect.anchorMax = new Vector2(1, 1);
+            contentRect.pivot = new Vector2(0.5f, 1); contentRect.anchoredPosition = Vector2.zero; contentRect.sizeDelta = Vector2.zero;
+            var rowsLayout = content.GetComponent<VerticalLayoutGroup>();
+            rowsLayout.padding = new RectOffset(8, 8, 8, 8); rowsLayout.spacing = 7;
+            rowsLayout.childControlWidth = true; rowsLayout.childControlHeight = true;
+            rowsLayout.childForceExpandWidth = true; rowsLayout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var scroll = scrollObject.GetComponent<ScrollRect>();
+            scroll.viewport = viewportRect; scroll.content = contentRect; scroll.horizontal = false; scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+
+            contentText = null; // Rows are individual UI objects, not a concatenated text block.
+            if (objectName.IndexOf("Phrases", StringComparison.OrdinalIgnoreCase) >= 0)
+                topPhrasesRowsRoot = contentRect;
+            else
+                topChattersRowsRoot = contentRect;
+
             rootObject.SetActive(false);
             return rootObject;
         }
 
-        private void RecordChatStats(string displayName, string message)
+        private void RecordChatStats(string displayName, string message, string userId)
         {
             string chatterKey = (displayName ?? "").Trim();
             if (!string.IsNullOrEmpty(chatterKey))
@@ -959,9 +997,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 int count;
                 chatterCounts.TryGetValue(chatterKey, out count);
                 chatterCounts[chatterKey] = count + 1;
+                if (!string.IsNullOrEmpty(userId)) chatterUserIds[chatterKey] = userId;
             }
 
-            string phrase = System.Text.RegularExpressions.Regex.Replace((message ?? "").Trim(), @"\\s+", " ");
+            string phrase = System.Text.RegularExpressions.Regex.Replace((message ?? "").Trim(), @"\s+", " ");
             if (phrase.Length > 0)
             {
                 string key = phrase.ToLowerInvariant();
@@ -975,25 +1014,134 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
         private void RefreshChatStats()
         {
-            if (topPhrasesText != null)
-                topPhrasesText.text = BuildTopStats(phraseCounts, phraseDisplay, "сообщений");
-            if (topChattersText != null)
-                topChattersText.text = BuildTopStats(chatterCounts, null, "сообщений");
+            RefreshPhraseRows();
+            RefreshChatterRows();
         }
 
-        private static string BuildTopStats(Dictionary<string, int> counts, Dictionary<string, string> displayNames, string suffix)
+        private static List<KeyValuePair<string, int>> GetTopEntries(Dictionary<string, int> counts)
         {
-            if (counts.Count == 0) return "Пока нет данных. Статистика собирается после подключения к чату.";
             var entries = new List<KeyValuePair<string, int>>(counts);
             entries.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
-            var result = new StringBuilder();
-            int limit = Math.Min(10, entries.Count);
-            for (int i = 0; i < limit; i++)
+            if (entries.Count > 10) entries.RemoveRange(10, entries.Count - 10);
+            return entries;
+        }
+
+        private static string MessageCount(int count)
+        {
+            int n = Math.Abs(count) % 100;
+            int last = n % 10;
+            string word = n >= 11 && n <= 14 ? "сообщений" : last == 1 ? "сообщение" : last >= 2 && last <= 4 ? "сообщения" : "сообщений";
+            return count + " " + word;
+        }
+
+        private void ClearStatsRows(RectTransform root)
+        {
+            if (root == null) return;
+            for (int i = root.childCount - 1; i >= 0; i--) Destroy(root.GetChild(i).gameObject);
+        }
+
+        private void RefreshPhraseRows()
+        {
+            if (topPhrasesRowsRoot == null) return;
+            ClearStatsRows(topPhrasesRowsRoot);
+            var entries = GetTopEntries(phraseCounts);
+            if (entries.Count == 0) { CreateEmptyStatsRow(topPhrasesRowsRoot, "Пока нет данных. Статистика появится после сообщений в чате."); return; }
+
+            for (int i = 0; i < entries.Count; i++)
             {
-                string name = displayNames != null && displayNames.ContainsKey(entries[i].Key) ? displayNames[entries[i].Key] : entries[i].Key;
-                result.Append(i + 1).Append(". ").Append(name).Append(" — ").Append(entries[i].Value).Append(" ").Append(suffix).Append("\\n");
+                string phrase = phraseDisplay.ContainsKey(entries[i].Key) ? phraseDisplay[entries[i].Key] : entries[i].Key;
+                phrase = phrase.Replace("\r", " ").Replace("\n", " ");
+                if (phrase.Length > 105) phrase = phrase.Substring(0, 102) + "…";
+                var row = CreateStatsRow(topPhrasesRowsRoot, "Phrase #" + (i + 1), i, 54);
+                var place = MakeText(row.transform, i == 0 ? "♛ #1" : "#" + (i + 1), 14, FontStyle.Bold, Vector2.zero, new Vector2(58, 42), TextAnchor.MiddleCenter);
+                place.rectTransform.anchorMin = new Vector2(0, 0.5f); place.rectTransform.anchorMax = new Vector2(0, 0.5f); place.rectTransform.pivot = new Vector2(0, 0.5f); place.rectTransform.anchoredPosition = new Vector2(5, 0);
+                place.color = i == 0 ? new Color(1f, 0.82f, 0.36f) : i == 1 ? new Color(0.78f, 0.82f, 0.94f) : i == 2 ? new Color(0.88f, 0.58f, 0.39f) : new Color(0.72f, 0.64f, 0.9f);
+                var phraseText = MakeText(row.transform, phrase, 13, FontStyle.Normal, Vector2.zero, new Vector2(340, 42), TextAnchor.MiddleLeft);
+                phraseText.rectTransform.anchorMin = new Vector2(0, 0); phraseText.rectTransform.anchorMax = new Vector2(1, 1);
+                phraseText.rectTransform.offsetMin = new Vector2(68, 4); phraseText.rectTransform.offsetMax = new Vector2(-105, -4);
+                phraseText.horizontalOverflow = HorizontalWrapMode.Wrap; phraseText.verticalOverflow = VerticalWrapMode.Truncate;
+                phraseText.resizeTextForBestFit = true; phraseText.resizeTextMinSize = 10; phraseText.resizeTextMaxSize = 13;
+                var count = MakeText(row.transform, entries[i].Value + " сообщ.", 11, FontStyle.Bold, Vector2.zero, new Vector2(92, 40), TextAnchor.MiddleRight);
+                count.rectTransform.anchorMin = new Vector2(1, 0.5f); count.rectTransform.anchorMax = new Vector2(1, 0.5f); count.rectTransform.pivot = new Vector2(1, 0.5f); count.rectTransform.anchoredPosition = new Vector2(-10, 0);
+                count.color = new Color(0.78f, 0.7f, 1f);
             }
-            return result.ToString().TrimEnd();
+        }
+
+        private void RefreshChatterRows()
+        {
+            if (topChattersRowsRoot == null) return;
+            ClearStatsRows(topChattersRowsRoot);
+            var entries = GetTopEntries(chatterCounts);
+            if (entries.Count == 0) { CreateEmptyStatsRow(topChattersRowsRoot, "Пока нет данных. Статистика появится после сообщений в чате."); return; }
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                string userId;
+                chatterUserIds.TryGetValue(entries[i].Key, out userId);
+                var row = CreateStatsRow(topChattersRowsRoot, "Chatter #" + (i + 1), i, i == 0 ? 66 : 58);
+                var place = MakeText(row.transform, i == 0 ? "♛ #1" : "#" + (i + 1), 13, FontStyle.Bold, Vector2.zero, new Vector2(54, 42), TextAnchor.MiddleCenter);
+                place.rectTransform.anchorMin = new Vector2(0, 0.5f); place.rectTransform.anchorMax = new Vector2(0, 0.5f); place.rectTransform.pivot = new Vector2(0, 0.5f); place.rectTransform.anchoredPosition = new Vector2(2, 0);
+                place.color = i == 0 ? new Color(1f, 0.82f, 0.36f) : i == 1 ? new Color(0.78f, 0.82f, 0.94f) : i == 2 ? new Color(0.88f, 0.58f, 0.39f) : new Color(0.72f, 0.64f, 0.9f);
+
+                var avatarObject = new GameObject("Avatar", typeof(RectTransform), typeof(Image));
+                avatarObject.transform.SetParent(row.transform, false);
+                var avatarRect = avatarObject.GetComponent<RectTransform>();
+                avatarRect.anchorMin = new Vector2(0, 0.5f); avatarRect.anchorMax = new Vector2(0, 0.5f); avatarRect.pivot = new Vector2(0, 0.5f);
+                float avatarSize = i == 0 ? 46f : 38f;
+                avatarRect.anchoredPosition = new Vector2(60, -avatarSize * 0.5f); avatarRect.sizeDelta = new Vector2(avatarSize, avatarSize);
+                var avatar = avatarObject.GetComponent<Image>();
+                avatar.color = new Color(0.28f, 0.19f, 0.43f, 1f);
+                avatar.preserveAspect = true;
+                if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatar);
+
+                var name = MakeText(row.transform, entries[i].Key, 14, FontStyle.Bold, Vector2.zero, new Vector2(210, 42), TextAnchor.MiddleLeft);
+                name.rectTransform.anchorMin = new Vector2(0, 0); name.rectTransform.anchorMax = new Vector2(1, 1);
+                name.rectTransform.offsetMin = new Vector2(avatarSize + 70, 4); name.rectTransform.offsetMax = new Vector2(-112, -4);
+                name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
+                var count = MakeText(row.transform, entries[i].Value + " сообщ.", 11, FontStyle.Bold, Vector2.zero, new Vector2(100, 40), TextAnchor.MiddleRight);
+                count.rectTransform.anchorMin = new Vector2(1, 0.5f); count.rectTransform.anchorMax = new Vector2(1, 0.5f); count.rectTransform.pivot = new Vector2(1, 0.5f); count.rectTransform.anchoredPosition = new Vector2(-10, 0);
+                count.color = new Color(0.78f, 0.7f, 1f);
+            }
+        }
+
+        private GameObject CreateStatsRow(RectTransform parent, string rowName, int rankIndex, float height)
+        {
+            var row = new GameObject(rowName, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+            row.GetComponent<LayoutElement>().preferredHeight = height;
+            row.GetComponent<LayoutElement>().minHeight = height;
+            var image = row.GetComponent<Image>();
+            image.color = rankIndex == 0 ? new Color(0.25f, 0.17f, 0.34f, 1f) :
+                rankIndex == 1 ? new Color(0.16f, 0.16f, 0.25f, 1f) :
+                rankIndex == 2 ? new Color(0.22f, 0.14f, 0.12f, 1f) : new Color(0.105f, 0.08f, 0.16f, 1f);
+            return row;
+        }
+
+        private void CreateEmptyStatsRow(RectTransform parent, string message)
+        {
+            var row = CreateStatsRow(parent, "Empty Stats", 3, 64);
+            var label = MakeText(row.transform, message, 13, FontStyle.Italic, new Vector2(10, 0), new Vector2(500, 60), TextAnchor.MiddleCenter);
+            label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(12, 4); label.rectTransform.offsetMax = new Vector2(-12, -4);
+            label.color = new Color(0.7f, 0.64f, 0.8f);
+        }
+
+        private void AttachAvatar(string userId, Image target)
+        {
+            if (string.IsNullOrEmpty(userId) || target == null) return;
+            Sprite cached;
+            if (avatarCache.TryGetValue(userId, out cached) && cached != null)
+            {
+                target.sprite = cached; target.color = Color.white; return;
+            }
+            if (!avatarTargets.ContainsKey(userId)) avatarTargets[userId] = new List<Image>();
+            avatarTargets[userId].Add(target);
+            float retryAt;
+            if (!avatarRequests.Contains(userId) && (!avatarRetryAfter.TryGetValue(userId, out retryAt) || Time.unscaledTime >= retryAt))
+            {
+                avatarRequests.Add(userId);
+                _ = LoadAvatar(userId, target);
+            }
         }
 
         private void SetLeftTab(int selectedTab)
