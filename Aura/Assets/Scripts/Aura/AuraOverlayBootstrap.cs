@@ -1937,10 +1937,600 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             RefreshShameCorner();
         }
 
-        private static bool ContainsBanword(string lower)
+        private static bool ContainsBanword(string value)
         {
-            // Exact word/phrase checks reduce accidental matches inside harmless words.
-            return System.Text.RegularExpressions.Regex.IsMatch(lower ?? "", @"(?<![\p{L}\p{N}_])(?:хуй\p{L}*|хуи\p{L}*|хуё\p{L}*|пизд\p{L}*|еба\p{L}*|ебу\p{L}*|ебан\p{L}*|бля\p{L}*|бляд\p{L}*|мудак\p{L}*|долбоеб\p{L}*|долбоёб\p{L}*|шлюх\p{L}*|сука\p{L}*|нахуй|похуй|fuck\p{L}*|shit\p{L}*|bitch\p{L}*|cunt\p{L}*|nigger\p{L}*|нигер\p{L}*)(?![\p{L}\p{N}_])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (string.IsNullOrEmpty(value)) return false;
+            // Normalize common leetspeak/Cyrillic-Latin lookalikes and punctuation-separated spellings.
+            string lower = value.ToLowerInvariant()
+                .Replace('ё', 'е').Replace('0', 'о').Replace('3', 'з').Replace('4', 'ч')
+                .Replace('6', 'б').Replace('8', 'в').Replace('@', 'а').Replace('
+
+        private void BuildBanwordCorner(Transform parent)
+        {
+            banwordCornerPanel = MakePanel(parent, "УГОЛ БАНВОРДОВ", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 680), new Color(0.075f, 0.035f, 0.035f, 1f));
+            var header = MakePanel(banwordCornerPanel.transform, "Banword Header", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 76), new Color(0.25f, 0.065f, 0.055f, 1f));
+            MakeText(header.transform, "⚠  УГОЛ БАНВОРДОВ", 24, FontStyle.Bold, new Vector2(22, -8), new Vector2(650, 38), TextAnchor.MiddleLeft).color = new Color(1f, 0.68f, 0.58f);
+            MakeText(header.transform, "Сообщения с обсценной лексикой · автоматическая фиксация для модерации", 12, FontStyle.Italic, new Vector2(24, -43), new Vector2(700, 22), TextAnchor.MiddleLeft).color = new Color(0.88f, 0.70f, 0.66f);
+            MakeButton(header.transform, "×", new Vector2(830, -12), new Vector2(48, 42), ToggleBanwordCorner);
+            var list = new GameObject("Banword Scroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect)); list.transform.SetParent(banwordCornerPanel.transform, false);
+            var rect = list.GetComponent<RectTransform>(); rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = new Vector2(18, 18); rect.offsetMax = new Vector2(-18, -92);
+            list.GetComponent<Image>().color = new Color(0.09f, 0.045f, 0.045f, 1f);
+            var content = new GameObject("Banword Entries", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter)); content.transform.SetParent(list.transform, false);
+            banwordCornerRowsRoot = content.GetComponent<RectTransform>(); banwordCornerRowsRoot.anchorMin = new Vector2(0, 1); banwordCornerRowsRoot.anchorMax = new Vector2(1, 1); banwordCornerRowsRoot.pivot = new Vector2(0.5f, 1); banwordCornerRowsRoot.sizeDelta = Vector2.zero;
+            var layout = content.GetComponent<VerticalLayoutGroup>(); layout.padding = new RectOffset(10, 10, 10, 10); layout.spacing = 8; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = list.GetComponent<ScrollRect>(); scroll.viewport = rect; scroll.content = banwordCornerRowsRoot; scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
+            MakeText(banwordCornerPanel.transform, "Открой карточку, чтобы увидеть досье и исходные сообщения. Автоматическая метка не заменяет решение модератора.", 11, FontStyle.Italic, new Vector2(20, 14), new Vector2(850, 34), TextAnchor.MiddleLeft).color = new Color(0.80f, 0.68f, 0.65f);
+            banwordCornerPanel.SetActive(false); RefreshBanwordCorner();
+        }
+        private void ToggleBanwordCorner() { if (banwordCornerPanel == null) return; bool show = !banwordCornerPanel.activeSelf; banwordCornerPanel.SetActive(show); if (show) { banwordCornerPanel.transform.SetAsLastSibling(); RefreshBanwordCorner(); } }
+        private void RefreshBanwordCorner()
+        {
+            if (banwordCornerRowsRoot == null) return; ClearStatsRows(banwordCornerRowsRoot);
+            var keys = new List<string>(); foreach (var pair in shameCategories) if (pair.Value == "banword" && shameReasons.ContainsKey(pair.Key)) keys.Add(pair.Key);
+            keys.Sort((a,b) => shameCounts[b].CompareTo(shameCounts[a]));
+            if (keys.Count == 0) { CreateEmptyStatsRow(banwordCornerRowsRoot, "Пока нет сообщений с обнаруженными банвордами."); return; }
+            for (int i=0;i<keys.Count;i++)
+            {
+                string key=keys[i], userId; shameUserIds.TryGetValue(key,out userId);
+                var card=CreateStatsRow(banwordCornerRowsRoot,"Banword "+i,i,82);
+                var avatarSlot=new GameObject("Banword Avatar",typeof(RectTransform),typeof(Image),typeof(LayoutElement),typeof(Button)); avatarSlot.transform.SetParent(card.transform,false);
+                var al=avatarSlot.GetComponent<LayoutElement>(); al.minWidth=52; al.preferredWidth=52; al.minHeight=52; al.preferredHeight=52;
+                var avatar=avatarSlot.GetComponent<Image>(); avatar.color=new Color(0.28f,0.12f,0.12f); if(!string.IsNullOrEmpty(userId)) AttachAvatar(userId,avatar);
+                avatarSlot.GetComponent<Button>().onClick.AddListener(()=>OpenShameDossier(key));
+                string nick; shameDisplayNames.TryGetValue(key,out nick);
+                var name=MakeText(card.transform,(nick??key)+"  ·  "+shameCounts[key]+" срабатыв.",14,FontStyle.Bold,new Vector2(10,0),new Vector2(600,28),TextAnchor.MiddleLeft); name.color=new Color(1f,0.78f,0.72f);
+                var reason=MakeText(card.transform,shameReasons[key],11,FontStyle.Normal,new Vector2(10,-30),new Vector2(700,36),TextAnchor.UpperLeft); reason.horizontalOverflow=HorizontalWrapMode.Wrap; reason.verticalOverflow=VerticalWrapMode.Truncate;
+                var open=MakeButton(card.transform,"ДОСЬЕ",new Vector2(-12,0),new Vector2(86,36),()=>OpenShameDossier(key)); var rr=open.GetComponent<RectTransform>(); rr.anchorMin=new Vector2(1,0.5f); rr.anchorMax=new Vector2(1,0.5f); rr.pivot=new Vector2(1,0.5f);
+            }
+        }
+
+        private void BuildGoodCorner(Transform parent)
+        {
+            goodCornerPanel = MakePanel(parent, "УГОЛ ДОБРА И ПОЗИТИВА", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 680), new Color(0.035f, 0.065f, 0.075f, 1f));
+            var header = MakePanel(goodCornerPanel.transform, "Good Header", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 76), new Color(0.055f, 0.20f, 0.15f, 1f));
+            MakeText(header.transform, "♡  УГОЛ ДОБРА И ПОЗИТИВА", 24, FontStyle.Bold, new Vector2(22, -8), new Vector2(650, 38), TextAnchor.MiddleLeft).color = new Color(0.62f, 1f, 0.78f);
+            MakeText(header.transform, "Благодарность, поддержка и добрые слова чата", 12, FontStyle.Italic, new Vector2(24, -43), new Vector2(650, 22), TextAnchor.MiddleLeft).color = new Color(0.70f, 0.88f, 0.78f);
+            MakeButton(header.transform, "×", new Vector2(830, -12), new Vector2(48, 42), ToggleGoodCorner);
+            var list = new GameObject("Good Scroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect)); list.transform.SetParent(goodCornerPanel.transform, false);
+            var rect = list.GetComponent<RectTransform>(); rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = new Vector2(18, 18); rect.offsetMax = new Vector2(-18, -92);
+            list.GetComponent<Image>().color = new Color(0.045f, 0.085f, 0.075f, 1f);
+            var content = new GameObject("Good Entries", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter)); content.transform.SetParent(list.transform, false);
+            goodCornerRowsRoot = content.GetComponent<RectTransform>(); goodCornerRowsRoot.anchorMin = new Vector2(0, 1); goodCornerRowsRoot.anchorMax = new Vector2(1, 1); goodCornerRowsRoot.pivot = new Vector2(0.5f, 1); goodCornerRowsRoot.sizeDelta = Vector2.zero;
+            var layout = content.GetComponent<VerticalLayoutGroup>(); layout.padding = new RectOffset(10, 10, 10, 10); layout.spacing = 8; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = list.GetComponent<ScrollRect>(); scroll.viewport = rect; scroll.content = goodCornerRowsRoot; scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
+            MakeText(goodCornerPanel.transform, "Здесь сохраняются добрые сообщения. Это не рейтинг людей — только заметки поддержки.", 11, FontStyle.Italic, new Vector2(20, 14), new Vector2(850, 34), TextAnchor.MiddleLeft).color = new Color(0.65f, 0.82f, 0.72f);
+            goodCornerPanel.SetActive(false); RefreshGoodCorner();
+        }
+        private void ToggleGoodCorner() { if (goodCornerPanel == null) return; bool show = !goodCornerPanel.activeSelf; goodCornerPanel.SetActive(show); if (show) { goodCornerPanel.transform.SetAsLastSibling(); RefreshGoodCorner(); } }
+        private void RefreshGoodCorner()
+        {
+            if (goodCornerRowsRoot == null) return; ClearStatsRows(goodCornerRowsRoot);
+            var keys = new List<string>(goodCornerCounts.Keys); keys.Sort((a,b) => goodCornerCounts[b].CompareTo(goodCornerCounts[a]));
+            if (keys.Count == 0) { CreateEmptyStatsRow(goodCornerRowsRoot, "Пока нет добрых сообщений."); return; }
+            for (int i=0;i<keys.Count;i++) { string key=keys[i]; var card=CreateStatsRow(goodCornerRowsRoot,"Good "+i,i,76); var name=MakeText(card.transform,goodCornerNames[key],14,FontStyle.Bold,new Vector2(12,-5),new Vector2(300,24),TextAnchor.MiddleLeft); name.color=new Color(0.62f,1f,0.78f); List<string> evidence; string latest=goodCornerEvidence.TryGetValue(key,out evidence)&&evidence.Count>0?evidence[evidence.Count-1]:"Поддержка сообщества"; var msg=MakeText(card.transform,latest,12,FontStyle.Normal,new Vector2(12,-31),new Vector2(820,40),TextAnchor.UpperLeft); msg.horizontalOverflow=HorizontalWrapMode.Wrap; msg.verticalOverflow=VerticalWrapMode.Truncate; }
+        }
+        private void AnalyzeGoodCorner(string displayName, string message)
+        {
+            string value=(message??"").Trim(); string lower=value.ToLowerInvariant(); if(value.Length==0||IsBotNickname(displayName)) return;
+            if(!ContainsAny(lower,new[]{"спасибо","благодар","ценю тебя","ты лучший","ты лучшая","ты классный","ты классная","поддерживаю","люблю твои","твои эфиры","респект","молодец","красава","обожаю","вдохновляешь","удачи","верю в тебя","держись","❤️","❤","♥","💚","💜"})) return;
+            string key=(displayName??"").Trim(); if(key.Length==0)return; int count; goodCornerCounts.TryGetValue(key,out count); goodCornerCounts[key]=count+1; goodCornerNames[key]=key; List<string> list; if(!goodCornerEvidence.TryGetValue(key,out list)){list=new List<string>();goodCornerEvidence[key]=list;} list.Add(DateTime.Now.ToString("HH:mm:ss")+" · "+value); if(list.Count>20)list.RemoveAt(0); RefreshGoodCorner();
+        }
+
+        private void ToggleShameCorner()
+        {
+            if (shameCornerPanel == null) return;
+            bool show = !shameCornerPanel.activeSelf;
+            shameCornerPanel.SetActive(show);
+            if (show) { shameCornerPanel.transform.SetAsLastSibling(); RefreshShameCorner(); }
+        }
+
+        private bool IsClearlyPositiveMessage(string lower)
+        {
+            return ContainsAny(lower, new[] { "спасибо", "благодар", "ценю тебя", "ты лучший", "ты лучшая", "ты классный", "ты классная", "ты добрый", "ты добрая", "ты честный", "ты честная", "искренн", "поддерживаю", "люблю твои", "твои видео", "твои эфиры", "помогаешь", "помогают отвлечься", "приятно смотреть", "респект", "молодец", "красава", "♥", "❤", "❤️", "обожаю", "вдохновляешь" });
+        }
+
+        private string DetectShameCategory(string name, string value, string lower, string key)
+        {
+            if (!string.IsNullOrEmpty(name) && name.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0) return null;
+            // A long, coherent or supportive message is not misconduct by itself.
+            if (value.Length >= 420 && IsClearlyPositiveMessage(lower)) return null;
+            bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
+            if (hasLink) return "link";
+            string previous; int repeats = 0;
+            if (lastUserMessages.TryGetValue(key, out previous) && string.Equals(previous, value, StringComparison.OrdinalIgnoreCase))
+                repeatedUserMessages.TryGetValue(key, out repeats);
+            else repeatedUserMessages[key] = 0;
+            repeats++; lastUserMessages[key] = value; repeatedUserMessages[key] = repeats;
+            bool is42Only = System.Text.RegularExpressions.Regex.IsMatch(value, @"^42(?:\s+42)*$");
+            int repeated42Tokens = is42Only ? System.Text.RegularExpressions.Regex.Matches(value, @"(?<!\S)42(?!\S)").Count : 0;
+            if (is42Only && (repeated42Tokens >= 4 || repeats >= 4)) return "spam";
+            if (!is42Only && repeats >= 3) return "spam";
+            int letters = 0, upper = 0;
+            for (int i = 0; i < value.Length; i++) if (char.IsLetter(value[i])) { letters++; if (char.IsUpper(value[i])) upper++; }
+            if (letters >= 10 && upper >= 8 && upper / (float)letters >= 0.78f) return "caps";
+            if (ContainsAny(lower, new[] { "идиот", "дебил", "тупой", "заткнись", "сдохни", "урод", "мразь", "пошёл нах", "пошел нах", "fuck you", "kys" })) return "toxic";
+            if (ContainsAny(lower, new[] { "подпишись на мой", "мой канал", "заходите ко мне", "мой twitch", "мой youtube", "промокод", "реферальная ссылка" })) return "promo";
+            if (ContainsAny(lower, new[] { "бесплатный nitro", "забери приз", "выиграл приз", "раздача ключей", "легкие деньги", "лёгкие деньги", "удвою деньги", "скинь пароль", "free nitro" })) return "scam";
+            if (ContainsAny(lower, new[] { "спойлер", "в конце умр", "на самом деле убийца", "финал такой", "босс окажется" })) return "spoiler";
+            if (ContainsAny(lower, new[] { "удали игру", "закрой стрим", "ты обязан", "делай как я", "играй нормально", "поставь это", "не туда пошёл", "не туда пошел" })) return "backseat";
+            if (ContainsAny(lower, new[] { "ответь мне", "почему игноришь", "читай чат", "заметь меня", "ответь сейчас", "ну ответь" })) return "demand";
+            if (ContainsAny(lower, new[] { "клоун", "плачь", "лол ты", "слабак", "ботяра", "skill issue", "тупишь", "🤡" })) return "troll";
+            if (ContainsAny(lower, new[] { "разбань", "дай модера", "дай вип", "дай vip", "дай админку", "сделай модером" })) return "privilege";
+            if (ContainsAny(lower, new[] { "все против", "давайте его", "накиньтесь", "затравим", "идите к нему", "завалите его" })) return "harassment";
+            if (ContainsAny(lower, new[] { "спорим ты не", "бьюсь об заклад", "слабо сделать", "докажи что", "не слабо ли" })) return "bait";
+            if (ContainsAny(lower, new[] { "кто со мной в дискорд", "пишите в лс", "напиши мне в личку", "го в личку", "добавь меня в друзья" })) return "offplatform";
+            if (value.StartsWith("!") && value.Length > 1 && repeats >= 2) return "command";
+            if (ContainsAny(lower, new[] { "kekw kekw kekw", "lul lul lul", "pog pog pog", "😂😂😂😂", "🤣🤣🤣🤣", "💀💀💀💀" })) return "emoteflood";
+            if (ContainsAny(lower, new[] { "копирую:", "копипаста", "copypasta", "скопировал", "вставляю текст" })) return "copy";
+            if (ContainsAny(lower, new[] { "это провал", "все тупые", "никто не умеет", "сейчас всех научу", "вы ничего не понимаете" })) return "provoker";
+            // Length alone deliberately never produces a Shame Corner entry.
+            return null;
+        }
+
+        private string BuildShameReason(string category, string message, string key)
+        {
+            string excerpt = (message ?? "").Trim();
+            if (excerpt.Length > 110) excerpt = excerpt.Substring(0, 107) + "...";
+            switch (category)
+            {
+                case "banword": return "Обнаружена обсценная лексика: «" + excerpt + "»";
+                case "link": return "В сообщении обнаружен внешний адрес. Проверьте, уместна ли эта ссылка: «" + excerpt + "»";
+                case "spam": return "Зафиксирован повтор одного и того же сообщения (" + (repeatedUserMessages.ContainsKey(key) ? repeatedUserMessages[key].ToString() : "несколько") + " раз): «" + excerpt + "»";
+                case "caps": return "Большая часть букв в сообщении написана заглавными: «" + excerpt + "»";
+                case "toxic": return "Обнаружена грубая или оскорбительная формулировка: «" + excerpt + "»";
+                case "promo": return "Сообщение содержит прямое продвижение стороннего канала или промокода: «" + excerpt + "»";
+                case "scam": return "Обнаружен маркер подозрительного розыгрыша или выманивания данных: «" + excerpt + "»";
+                case "copy": return "Сообщение содержит явный маркер копипасты; требуется проверка контекста: «" + excerpt + "»";
+                case "emoteflood": return "Обнаружена повторяющаяся последовательность эмотов: «" + excerpt + "»";
+                case "provoker": return "Найдена конфликтная обобщающая формулировка: «" + excerpt + "»";
+                case "bait": return "Обнаружена провокационная формулировка-вызов: «" + excerpt + "»";
+                case "harassment": return "Сообщение призывает направить негатив на другого участника: «" + excerpt + "»";
+                case "troll": return "Найден явный маркер насмешки или унижения: «" + excerpt + "»";
+                case "spoiler": return "Сообщение содержит возможный спойлер: «" + excerpt + "»";
+                case "backseat": return "Сообщение содержит настойчивые указания, как вести игру или эфир: «" + excerpt + "»";
+                case "demand": return "Обнаружено требование немедленного внимания: «" + excerpt + "»";
+                case "privilege": return "Обнаружена просьба о привилегиях или модераторском статусе: «" + excerpt + "»";
+                case "offplatform": return "Сообщение пытается перевести общение в личные сообщения или сторонний сервис: «" + excerpt + "»";
+                case "command": return "Повторяется командное сообщение: «" + excerpt + "»";
+                default: return "Сработал сигнал «" + category + "». Требуется ручная проверка сообщения: «" + excerpt + "»";
+            }
+        }
+
+        private void AnalyzeBanwordCorner(string displayName, string message, string userId)
+        {
+            string name=(displayName??"").Trim(), value=(message??"").Trim(), lower=value.ToLowerInvariant();
+            if(name.Length==0 || value.Length==0 || IsBotNickname(name) || !ContainsBanword(lower)) return;
+            string key=string.IsNullOrEmpty(userId)?name:userId;
+            shameDisplayNames[key]=name; shameUserIds[key]=userId; shameCategories[key]="banword";
+            int count; shameCounts.TryGetValue(key,out count); shameCounts[key]=count+1;
+            string excerpt=value.Length>130?value.Substring(0,127)+"...":value;
+            shameReasons[key]="Обнаружено обсценное слово или оскорбительная лексика в сообщении: «"+excerpt+"». Проверьте контекст и правила канала.";
+            List<string> evidence; if(!shameEvidence.TryGetValue(key,out evidence)){evidence=new List<string>();shameEvidence[key]=evidence;}
+            evidence.Add(DateTime.Now.ToString("HH:mm:ss")+" · БАНВОРД · "+value); if(evidence.Count>30)evidence.RemoveAt(0);
+            RefreshBanwordCorner(); SavePersistentData();
+        }
+
+        private void AnalyzeShameCorner(string displayName, string message, string userId)
+        {
+            string name = (displayName ?? "").Trim(); string value = (message ?? "").Trim();
+            if (name.Length == 0 || value.Length == 0) return;
+            string key = string.IsNullOrEmpty(userId) ? name : userId;
+            string existingCategory;
+            if (shameCategories.TryGetValue(key, out existingCategory) && existingCategory == "banword") return;
+            string category = DetectShameCategory(name, value, value.ToLowerInvariant(), key);
+            if (category == null) return;
+            shameDisplayNames[key] = name; shameUserIds[key] = userId;
+            int count; shameCounts.TryGetValue(key, out count); shameCounts[key] = count + 1;
+            shameCategories[key] = category; shameSentiments[key] = IsClearlyPositiveMessage(value.ToLowerInvariant()) ? "positive" : "unclassified"; shameFalsePositives.Remove(key); shameReasons[key] = BuildShameReason(category, value, key);
+            List<string> evidence;
+            if (!shameEvidence.TryGetValue(key, out evidence)) { evidence = new List<string>(); shameEvidence[key] = evidence; }
+            string evidenceBadge, evidenceIcon; Color evidenceAccent, evidenceColor; GetShameCategoryStyle(category, out evidenceBadge, out evidenceIcon, out evidenceAccent, out evidenceColor);
+            evidence.Add(DateTime.Now.ToString("HH:mm:ss") + " · " + evidenceBadge + " · " + value);
+            if (evidence.Count > 30) evidence.RemoveAt(0);
+            RefreshShameCorner(); SavePersistentData();
+        }
+        private void AmnestyShameEntry(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            shameFalsePositives.Add(key);
+            shameReasons.Remove(key); shameDisplayNames.Remove(key); shameUserIds.Remove(key); shameCounts.Remove(key); shameCategories.Remove(key); shameEvidence.Remove(key); shameSentiments.Remove(key);
+            lastUserMessages.Remove(key); repeatedUserMessages.Remove(key);
+            SavePersistentData(); RefreshShameCorner();
+            if (shameDossierPanel != null) { Destroy(shameDossierPanel); shameDossierPanel = null; }
+            SetStatus("Амнистия применена: запись удалена из Угла позора.");
+        }
+
+        private void RefreshShameCorner()
+        {
+            if (shameCornerRowsRoot == null) return;
+            ClearStatsRows(shameCornerRowsRoot);
+            if (shameReasons.Count == 0)
+            {
+                CreateEmptyStatsRow(shameCornerRowsRoot, "Пока тихо. Здесь появятся повторные ссылки, флуд, провокации и другие лёгкие чат-экспонаты.");
+                return;
+            }
+            var keys = new List<string>(); foreach (var entry in shameReasons) { string cat; shameCategories.TryGetValue(entry.Key, out cat); if (cat != "banword") keys.Add(entry.Key); }
+            keys.Sort((a, b) => shameCounts[b].CompareTo(shameCounts[a]));
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string key = keys[i], userId, category;
+                shameUserIds.TryGetValue(key, out userId);
+                shameCategories.TryGetValue(key, out category);
+                string badge, icon;
+                Color accent, badgeColor;
+                GetShameCategoryStyle(category, out badge, out icon, out accent, out badgeColor);
+                var row = new GameObject("Shame Card " + i, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement), typeof(ContentSizeFitter));
+                row.transform.SetParent(shameCornerRowsRoot, false);
+                row.GetComponent<Image>().color = new Color(0.105f, 0.065f, 0.12f, 1f);
+                var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
+                rowLayout.padding = new RectOffset(12, 12, 10, 10); rowLayout.spacing = 12;
+                rowLayout.childAlignment = TextAnchor.MiddleLeft; rowLayout.childControlWidth = true; rowLayout.childControlHeight = true;
+                rowLayout.childForceExpandWidth = false; rowLayout.childForceExpandHeight = false;
+                var rowElement = row.GetComponent<LayoutElement>(); rowElement.minHeight = 82; rowElement.preferredHeight = 82; rowElement.flexibleWidth = 1;
+                row.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                var avatarSlot = new GameObject("Avatar Slot", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(LayoutElement), typeof(Button));
+                avatarSlot.transform.SetParent(row.transform, false);
+                avatarSlot.GetComponent<Image>().color = new Color(0.24f, 0.15f, 0.25f, 1f);
+                var slotLayout = avatarSlot.GetComponent<LayoutElement>(); slotLayout.minWidth = 54; slotLayout.preferredWidth = 54; slotLayout.minHeight = 54; slotLayout.preferredHeight = 54;
+                var avatarObject = new GameObject("Avatar Image", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                avatarObject.transform.SetParent(avatarSlot.transform, false);
+                var avatarRect = avatarObject.GetComponent<RectTransform>(); avatarRect.anchorMin = Vector2.zero; avatarRect.anchorMax = Vector2.one; avatarRect.offsetMin = Vector2.zero; avatarRect.offsetMax = Vector2.zero;
+                var avatar = avatarObject.GetComponent<Image>(); avatar.color = new Color(0.32f, 0.18f, 0.25f, 1f); avatar.preserveAspect = true;
+                if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatar);
+                avatarSlot.GetComponent<Button>().onClick.AddListener(() => OpenShameDossier(key));
+                var textBlock = new GameObject("Shame Text Block", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                textBlock.transform.SetParent(row.transform, false);
+                var textLayout = textBlock.GetComponent<LayoutElement>(); textLayout.flexibleWidth = 1; textLayout.minWidth = 220;
+                var vertical = textBlock.GetComponent<VerticalLayoutGroup>();
+                vertical.spacing = 4; vertical.childAlignment = TextAnchor.MiddleLeft; vertical.childControlWidth = true; vertical.childControlHeight = true; vertical.childForceExpandWidth = true; vertical.childForceExpandHeight = false;
+                var titleLine = new GameObject("Name and Archetype", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                titleLine.transform.SetParent(textBlock.transform, false);
+                var titleLayout = titleLine.GetComponent<HorizontalLayoutGroup>(); titleLayout.spacing = 8; titleLayout.childAlignment = TextAnchor.MiddleLeft; titleLayout.childControlWidth = true; titleLayout.childControlHeight = true; titleLayout.childForceExpandWidth = false; titleLayout.childForceExpandHeight = false;
+                titleLine.GetComponent<LayoutElement>().preferredHeight = 24;
+                var nameText = MakeText(titleLine.transform, shameDisplayNames[key], 15, FontStyle.Bold, Vector2.zero, new Vector2(260, 24), TextAnchor.MiddleLeft);
+                nameText.color = new Color(1f, 0.82f, 0.86f); nameText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                var nameElement = nameText.gameObject.AddComponent<LayoutElement>(); nameElement.flexibleWidth = 1; nameElement.minWidth = 80;
+                var badgeText = MakeText(titleLine.transform, icon + " " + badge, 11, FontStyle.Bold, Vector2.zero, new Vector2(112, 22), TextAnchor.MiddleCenter);
+                badgeText.color = badgeColor;
+                var badgeElement = badgeText.gameObject.AddComponent<LayoutElement>(); badgeElement.minWidth = 100; badgeElement.preferredWidth = 112; badgeElement.preferredHeight = 22;
+                var reason = MakeText(textBlock.transform, shameReasons[key], 12, FontStyle.Normal, Vector2.zero, new Vector2(500, 42), TextAnchor.UpperLeft);
+                reason.color = new Color(0.84f, 0.78f, 0.86f); reason.horizontalOverflow = HorizontalWrapMode.Wrap; reason.verticalOverflow = VerticalWrapMode.Overflow;
+                var reasonElement = reason.gameObject.AddComponent<LayoutElement>(); reasonElement.flexibleWidth = 1; reasonElement.minHeight = 34;
+                var countText = MakeText(row.transform, "×" + shameCounts[key], 13, FontStyle.Bold, Vector2.zero, new Vector2(42, 30), TextAnchor.MiddleCenter);
+                countText.color = accent;
+                var countLayout = countText.gameObject.AddComponent<LayoutElement>(); countLayout.minWidth = 42; countLayout.preferredWidth = 42; countLayout.preferredHeight = 30;
+                if (i == 0)
+                {
+                    var daily = MakeText(row.transform, "ЭКСПОНАТ ДНЯ", 9, FontStyle.Bold, Vector2.zero, new Vector2(74, 30), TextAnchor.MiddleCenter);
+                    daily.color = new Color(1f, 0.72f, 0.42f);
+                    var dailyLayout = daily.gameObject.AddComponent<LayoutElement>(); dailyLayout.minWidth = 74; dailyLayout.preferredWidth = 74; dailyLayout.preferredHeight = 30;
+                }
+            }
+            Canvas.ForceUpdateCanvases();
+            RefreshBanwordCorner();
+        }
+
+        private void OpenShameDossier(string key)
+        {
+            if (shameCornerPanel == null || !shameReasons.ContainsKey(key)) return;
+            if (shameDossierPanel != null) Destroy(shameDossierPanel);
+
+            string category, nick;
+            shameCategories.TryGetValue(key, out category);
+            shameDisplayNames.TryGetValue(key, out nick);
+            string badge, icon;
+            Color accent, badgeColor;
+            GetShameCategoryStyle(category, out badge, out icon, out accent, out badgeColor);
+
+            // Full-screen modal scrim isolates the dossier from every Shame Corner control behind it.
+            Transform modalParent = canvas != null ? canvas.transform : shameCornerPanel.transform.parent;
+            shameDossierPanel = MakePanel(modalParent, "Shame Dossier Modal", Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero, new Color(0.012f, 0.008f, 0.025f, 0.82f));
+            var scrimRect = shameDossierPanel.GetComponent<RectTransform>();
+            scrimRect.offsetMin = Vector2.zero;
+            scrimRect.offsetMax = Vector2.zero;
+            shameDossierPanel.transform.SetAsLastSibling();
+            var scrimImage = shameDossierPanel.GetComponent<Image>();
+            scrimImage.raycastTarget = true;
+
+            var panel = MakePanel(shameDossierPanel.transform, "Dossier Panel", Vector2.zero, Vector2.one,
+                new Vector2(36, -36), new Vector2(-72, -72), new Color(0.075f, 0.055f, 0.105f, 1f));
+            var panelRect = panel.GetComponent<RectTransform>();
+            panelRect.anchorMin = Vector2.zero;
+            panelRect.anchorMax = Vector2.one;
+            panelRect.offsetMin = new Vector2(36, 36);
+            panelRect.offsetMax = new Vector2(-36, -36);
+            panel.GetComponent<Image>().raycastTarget = true;
+
+            // Header: back, title and close are laid out in one predictable row.
+            var header = MakePanel(panel.transform, "Dossier Header", new Vector2(0, 1), new Vector2(1, 1),
+                Vector2.zero, new Vector2(0, 62), new Color(0.105f, 0.075f, 0.15f, 1f));
+            var headerRect = header.GetComponent<RectTransform>();
+            headerRect.anchorMin = new Vector2(0, 1); headerRect.anchorMax = new Vector2(1, 1);
+            headerRect.pivot = new Vector2(0, 1); headerRect.anchoredPosition = Vector2.zero; headerRect.sizeDelta = new Vector2(0, 62);
+            var back = MakeButton(header.transform, "← НАЗАД", new Vector2(16, -12), new Vector2(112, 38),
+                () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
+            back.GetComponent<Image>().color = new Color(0.24f, 0.15f, 0.34f, 1f);
+            var heading = MakeText(header.transform, "ДОСЬЕ НАРУШИТЕЛЯ", 21, FontStyle.Bold, new Vector2(144, -10), new Vector2(500, 42), TextAnchor.MiddleLeft);
+            heading.fontSize = 21; heading.fontStyle = FontStyle.Bold; heading.color = new Color(0.96f, 0.94f, 1f);
+            var close = MakeButton(header.transform, "×", Vector2.zero, new Vector2(42, 38),
+                () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
+            var closeRect = close.GetComponent<RectTransform>();
+            closeRect.anchorMin = new Vector2(1, 1); closeRect.anchorMax = new Vector2(1, 1);
+            closeRect.pivot = new Vector2(1, 1); closeRect.anchoredPosition = new Vector2(-14, -12);
+            close.GetComponent<Image>().color = new Color(0.32f, 0.12f, 0.22f, 1f);
+
+            // Profile block.
+            var profile = MakePanel(panel.transform, "Profile Card", new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(16, -78), new Vector2(-32, 82), new Color(0.105f, 0.078f, 0.15f, 1f));
+            var profileRect = profile.GetComponent<RectTransform>();
+            profileRect.anchorMin = new Vector2(0, 1); profileRect.anchorMax = new Vector2(1, 1);
+            profileRect.pivot = new Vector2(0, 1); profileRect.anchoredPosition = new Vector2(16, -78); profileRect.sizeDelta = new Vector2(-32, 82);
+            var avatarSlot = new GameObject("Profile Avatar", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            avatarSlot.transform.SetParent(profile.transform, false);
+            var avatarRect = avatarSlot.GetComponent<RectTransform>();
+            avatarRect.anchorMin = new Vector2(0, 0.5f); avatarRect.anchorMax = new Vector2(0, 0.5f);
+            avatarRect.pivot = new Vector2(0, 0.5f); avatarRect.anchoredPosition = new Vector2(14, 0); avatarRect.sizeDelta = new Vector2(58, 58);
+            avatarSlot.GetComponent<Image>().color = new Color(0.22f, 0.15f, 0.28f, 1f);
+            var avatarImageObject = new GameObject("Avatar Image", typeof(RectTransform), typeof(Image));
+            avatarImageObject.transform.SetParent(avatarSlot.transform, false);
+            var avatarImageRect = avatarImageObject.GetComponent<RectTransform>();
+            avatarImageRect.anchorMin = Vector2.zero; avatarImageRect.anchorMax = Vector2.one;
+            avatarImageRect.offsetMin = Vector2.zero; avatarImageRect.offsetMax = Vector2.zero;
+            var avatarImage = avatarImageObject.GetComponent<Image>(); avatarImage.preserveAspect = true;
+            string userId;
+            shameUserIds.TryGetValue(key, out userId);
+            if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatarImage);
+
+            var name = MakeText(profile.transform, string.IsNullOrEmpty(nick) ? "Неизвестный зритель" : nick,
+                20, FontStyle.Bold, new Vector2(88, -12), new Vector2(420, 30), TextAnchor.MiddleLeft);
+            name.color = new Color(0.96f, 0.95f, 1f);
+            var archetype = MakePanel(profile.transform, "Archetype Badge", new Vector2(0, 1), new Vector2(0, 1),
+                new Vector2(88, -46), new Vector2(180, 25), new Color(accent.r * 0.22f, accent.g * 0.22f, accent.b * 0.22f, 1f));
+            var archetypeText = MakeText(archetype.transform, icon + "  " + badge, 12, FontStyle.Bold,
+                new Vector2(8, -1), new Vector2(164, 23), TextAnchor.MiddleLeft);
+            archetypeText.color = badgeColor;
+            var countLabel = MakeText(profile.transform, "ЭПИЗОДОВ: " + shameCounts[key], 11, FontStyle.Bold,
+                new Vector2(0, -26), new Vector2(220, 24), TextAnchor.MiddleRight);
+            countLabel.rectTransform.anchorMin = new Vector2(1, 0.5f);
+            countLabel.rectTransform.anchorMax = new Vector2(1, 0.5f);
+            countLabel.rectTransform.pivot = new Vector2(1, 0.5f);
+            countLabel.rectTransform.anchoredPosition = new Vector2(-18, 0);
+            countLabel.color = new Color(0.73f, 0.70f, 0.82f);
+
+            var reasonTitle = MakeText(panel.transform, "ЗА ЧТО ОН ЗДЕСЬ", 13, FontStyle.Bold,
+                new Vector2(18, -174), new Vector2(300, 22), TextAnchor.MiddleLeft);
+            reasonTitle.color = accent;
+            var reasonCard = MakePanel(panel.transform, "Reason Card", new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(16, -202), new Vector2(-32, 104), new Color(0.105f, 0.078f, 0.15f, 1f));
+            var reasonRect = reasonCard.GetComponent<RectTransform>();
+            reasonRect.anchorMin = new Vector2(0, 1); reasonRect.anchorMax = new Vector2(1, 1);
+            reasonRect.pivot = new Vector2(0, 1); reasonRect.anchoredPosition = new Vector2(16, -202); reasonRect.sizeDelta = new Vector2(-32, 104);
+            var reasonCaption = MakeText(reasonCard.transform, "ПРИЧИНА ВИЗИТА", 10, FontStyle.Bold,
+                new Vector2(14, -10), new Vector2(180, 18), TextAnchor.MiddleLeft);
+            reasonCaption.color = new Color(0.70f, 0.68f, 0.80f);
+            var reasonText = MakeText(reasonCard.transform, shameReasons[key], 14, FontStyle.Normal,
+                new Vector2(14, -31), new Vector2(700, 42), TextAnchor.UpperLeft);
+            reasonText.color = new Color(0.95f, 0.94f, 0.99f);
+            reasonText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            reasonText.verticalOverflow = VerticalWrapMode.Truncate;
+            var signalLabel = MakeText(reasonCard.transform, "СИГНАЛ: " + badge, 11, FontStyle.Bold,
+                new Vector2(14, -78), new Vector2(280, 20), TextAnchor.MiddleLeft);
+            signalLabel.color = badgeColor;
+            var repeatLabel = MakeText(reasonCard.transform, "ПОВТОРНЫХ ОТМЕТОК: " + shameCounts[key], 11, FontStyle.Bold,
+                new Vector2(320, -78), new Vector2(280, 20), TextAnchor.MiddleLeft);
+            repeatLabel.color = new Color(0.82f, 0.79f, 0.91f);
+
+            var evidenceTitle = MakeText(panel.transform, "УЛИКИ / СООБЩЕНИЯ", 13, FontStyle.Bold,
+                new Vector2(18, -322), new Vector2(400, 22), TextAnchor.MiddleLeft);
+            evidenceTitle.color = accent;
+            var pardonButton = MakeButton(panel.transform, "АМНИСТИЯ / ОШИБКА", Vector2.zero, new Vector2(190, 30), () => AmnestyShameEntry(key));
+            var pardonRect = pardonButton.GetComponent<RectTransform>(); pardonRect.anchorMin = new Vector2(1, 1); pardonRect.anchorMax = new Vector2(1, 1); pardonRect.pivot = new Vector2(1, 1); pardonRect.anchoredPosition = new Vector2(-18, -316);
+            pardonButton.GetComponent<Image>().color = new Color(0.16f, 0.32f, 0.24f, 1f);
+            var viewportObject = new GameObject("Evidence Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            viewportObject.transform.SetParent(panel.transform, false);
+            var viewport = viewportObject.GetComponent<RectTransform>();
+            viewport.anchorMin = Vector2.zero; viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(16, 16); viewport.offsetMax = new Vector2(-16, -352);
+            viewportObject.GetComponent<Image>().color = new Color(0.045f, 0.035f, 0.075f, 1f);
+            var contentObject = new GameObject("Evidence Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObject.transform.SetParent(viewportObject.transform, false);
+            var contentRect = contentObject.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0, 1); contentRect.anchorMax = new Vector2(1, 1);
+            contentRect.pivot = new Vector2(0.5f, 1); contentRect.sizeDelta = Vector2.zero;
+            var layout = contentObject.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(12, 12, 12, 12); layout.spacing = 12;
+            layout.childControlWidth = true; layout.childControlHeight = true;
+            layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = viewportObject.GetComponent<ScrollRect>();
+            scroll.viewport = viewport; scroll.content = contentRect; scroll.horizontal = false;
+            scroll.vertical = true; scroll.scrollSensitivity = 42f; scroll.movementType = ScrollRect.MovementType.Clamped;
+
+            List<string> entries;
+            if (shameEvidence.TryGetValue(key, out entries) && entries.Count > 0)
+            {
+                for (int i = entries.Count - 1; i >= 0; i--)
+                {
+                    string raw = entries[i] ?? "";
+                    string[] parts = raw.Split(new[] { " · " }, 3, StringSplitOptions.None);
+                    string time = parts.Length > 0 ? parts[0] : "";
+                    string signal = parts.Length > 1 ? parts[1] : badge;
+                    string message = parts.Length > 2 ? parts[2] : raw;
+                    if (signal == "wall" || signal == "link" || signal == "spam" || signal == "caps" || signal == "toxic" || signal == "promo" || signal == "scam" || signal == "copy" || signal == "provoker" || signal == "bait" || signal == "harassment" || signal == "troll" || signal == "spoiler" || signal == "backseat" || signal == "demand" || signal == "privilege" || signal == "offplatform" || signal == "command" || signal == "emoteflood")
+                    {
+                        string readable, readableIcon; Color readableAccent, readableColor; GetShameCategoryStyle(signal, out readable, out readableIcon, out readableAccent, out readableColor); signal = readable;
+                    }
+                    Color cardAccent = accent;
+                    var evidenceCard = new GameObject("Evidence Card " + i, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                    evidenceCard.transform.SetParent(contentObject.transform, false);
+                    evidenceCard.GetComponent<Image>().color = new Color(0.105f, 0.078f, 0.15f, 1f);
+                    var cardLayout = evidenceCard.GetComponent<HorizontalLayoutGroup>();
+                    cardLayout.padding = new RectOffset(0, 12, 10, 10); cardLayout.spacing = 0;
+                    cardLayout.childControlWidth = true; cardLayout.childControlHeight = true;
+                    cardLayout.childForceExpandWidth = false; cardLayout.childForceExpandHeight = false;
+                    var cardElement = evidenceCard.GetComponent<LayoutElement>();
+                    cardElement.minHeight = 82; cardElement.preferredHeight = 82; cardElement.flexibleWidth = 1;
+                    var stripe = new GameObject("Accent Stripe", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                    stripe.transform.SetParent(evidenceCard.transform, false);
+                    stripe.GetComponent<Image>().color = cardAccent;
+                    var stripeLayout = stripe.GetComponent<LayoutElement>();
+                    stripeLayout.minWidth = 4; stripeLayout.preferredWidth = 4; stripeLayout.minHeight = 60; stripeLayout.flexibleHeight = 1;
+                    var body = new GameObject("Evidence Body", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                    body.transform.SetParent(evidenceCard.transform, false);
+                    var bodyLayout = body.GetComponent<VerticalLayoutGroup>();
+                    bodyLayout.padding = new RectOffset(12, 0, 0, 0); bodyLayout.spacing = 5;
+                    bodyLayout.childControlWidth = true; bodyLayout.childControlHeight = true;
+                    bodyLayout.childForceExpandWidth = true; bodyLayout.childForceExpandHeight = false;
+                    body.GetComponent<LayoutElement>().flexibleWidth = 1;
+                    var meta = MakeText(body.transform, time + "   ·   " + signal, 10, FontStyle.Bold,
+                        Vector2.zero, new Vector2(600, 18), TextAnchor.MiddleLeft);
+                    meta.color = badgeColor;
+                    var messageText = MakeText(body.transform, message, 14, FontStyle.Normal,
+                        Vector2.zero, new Vector2(600, 42), TextAnchor.UpperLeft);
+                    messageText.color = new Color(0.96f, 0.95f, 1f);
+                    messageText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    messageText.verticalOverflow = VerticalWrapMode.Overflow;
+                    var messageLayout = messageText.gameObject.AddComponent<LayoutElement>();
+                    messageLayout.minHeight = 38; messageLayout.preferredHeight = 42; messageLayout.flexibleWidth = 1;
+                }
+            }
+            else
+            {
+                var empty = MakeText(contentObject.transform, "Улик пока нет.", 14, FontStyle.Normal,
+                    Vector2.zero, new Vector2(500, 32), TextAnchor.MiddleLeft);
+                empty.color = new Color(0.76f, 0.73f, 0.84f);
+            }
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private void GetShameCategoryStyle(string category, out string badge, out string icon, out Color accent, out Color badgeColor)
+        {
+            switch (category)
+            {
+                case "banword": badge = "БАНВОРД"; icon = "⚠"; accent = new Color(1f, 0.42f, 0.32f); badgeColor = new Color(1f, 0.68f, 0.58f); return;
+                case "link": badge = "Ссылочник"; icon = "↗"; accent = new Color(1f, 0.62f, 0.38f); badgeColor = new Color(1f, 0.72f, 0.52f); break;
+                case "spam": badge = "Флудер"; icon = "≋"; accent = new Color(0.88f, 0.58f, 1f); badgeColor = new Color(0.88f, 0.68f, 1f); break;
+                case "caps": badge = "Капс-абьюзер"; icon = "‼"; accent = new Color(1f, 0.48f, 0.58f); badgeColor = new Color(1f, 0.66f, 0.72f); break;
+                case "toxic": badge = "Грубиян"; icon = "☁"; accent = new Color(1f, 0.42f, 0.48f); badgeColor = new Color(1f, 0.62f, 0.66f); break;
+                case "copy": badge = "Копипастер"; icon = "▤"; accent = new Color(0.66f, 0.72f, 1f); badgeColor = new Color(0.74f, 0.78f, 1f); break;
+                case "promo": badge = "Рекламщик"; icon = "▣"; accent = new Color(0.55f, 0.82f, 1f); badgeColor = new Color(0.68f, 0.88f, 1f); break;
+                case "scam": badge = "Сомнительный розыгрыш"; icon = "⚠"; accent = new Color(1f, 0.48f, 0.42f); badgeColor = new Color(1f, 0.66f, 0.58f); break;
+                case "spoiler": badge = "Спойлерщик"; icon = "◉"; accent = new Color(0.72f, 0.58f, 1f); badgeColor = new Color(0.82f, 0.72f, 1f); break;
+                case "backseat": badge = "Режиссёр игры"; icon = "⌖"; accent = new Color(0.50f, 0.78f, 1f); badgeColor = new Color(0.66f, 0.86f, 1f); break;
+                case "demand": badge = "Требовательный зритель"; icon = "☷"; accent = new Color(1f, 0.68f, 0.42f); badgeColor = new Color(1f, 0.78f, 0.56f); break;
+                case "privilege": badge = "Охотник за привилегиями"; icon = "♜"; accent = new Color(0.78f, 0.66f, 1f); badgeColor = new Color(0.86f, 0.78f, 1f); break;
+                case "harassment": badge = "Зазыватель травли"; icon = "⚑"; accent = new Color(1f, 0.42f, 0.52f); badgeColor = new Color(1f, 0.64f, 0.70f); break;
+                case "bait": badge = "Провокатор на спор"; icon = "⚡"; accent = new Color(1f, 0.58f, 0.66f); badgeColor = new Color(1f, 0.70f, 0.76f); break;
+                case "offplatform": badge = "Уводит из чата"; icon = "↗"; accent = new Color(0.58f, 0.78f, 1f); badgeColor = new Color(0.70f, 0.86f, 1f); break;
+                case "emoteflood": badge = "Эмоути-флудер"; icon = "☺"; accent = new Color(0.98f, 0.68f, 0.86f); badgeColor = new Color(1f, 0.78f, 0.90f); break;
+                case "wall": badge = "Стена текста"; icon = "▥"; accent = new Color(0.64f, 0.72f, 0.90f); badgeColor = new Color(0.76f, 0.82f, 0.96f); break;
+                case "provoker": badge = "Заводила споров"; icon = "⚡"; accent = new Color(1f, 0.58f, 0.66f); badgeColor = new Color(1f, 0.70f, 0.76f); break;
+                case "expert": badge = "Диванный эксперт"; icon = "◈"; accent = new Color(0.54f, 0.78f, 1f); badgeColor = new Color(0.66f, 0.82f, 1f); break;
+                case "bot": badge = "Подозрительная активность"; icon = "◎"; accent = new Color(0.68f, 0.72f, 0.78f); badgeColor = new Color(0.76f, 0.80f, 0.86f); break;
+                case "double": badge = "Переобуватель"; icon = "⇄"; accent = new Color(0.76f, 0.72f, 1f); badgeColor = new Color(0.84f, 0.78f, 1f); break;
+                default: badge = "Провокатор"; icon = "⚡"; accent = new Color(1f, 0.58f, 0.66f); badgeColor = new Color(1f, 0.70f, 0.76f); break;
+            }
+        }
+
+        private void SetLeftTab(int selectedTab)
+        {
+            if (connectionTabContent != null) connectionTabContent.SetActive(selectedTab == 0);
+            if (phrasesChatTabContent != null) phrasesChatTabContent.SetActive(selectedTab == 1);
+            if (topPhrasesTabContent != null) topPhrasesTabContent.SetActive(selectedTab == 2);
+            if (topChattersTabContent != null) topChattersTabContent.SetActive(selectedTab == 3);
+            Color active = new Color(0.55f, 0.34f, 0.88f, 1f);
+            Color inactive = new Color(0.16f, 0.11f, 0.25f, 1f);
+            if (connectionTabImage != null) connectionTabImage.color = selectedTab == 0 ? active : inactive;
+            if (phrasesChatTabImage != null) phrasesChatTabImage.color = selectedTab == 1 ? active : inactive;
+            if (topPhrasesTabImage != null) topPhrasesTabImage.color = selectedTab == 2 ? active : inactive;
+            if (topChattersTabImage != null) topChattersTabImage.color = selectedTab == 3 ? active : inactive;
+        }
+
+        private void SetStatus(string value)
+        {
+            if (statusText != null)
+            {
+                string response = string.IsNullOrEmpty(value) ? "нет ответа" : value;
+                if (!response.StartsWith("Ответ Twitch:", StringComparison.OrdinalIgnoreCase)) response = "Ответ Twitch: " + response;
+                statusText.text = response.Length > 180 ? response.Substring(0, 177) + "…" : response;
+            }
+        }
+
+        private void StopChat()
+        {
+            _ = StopChatAsync(true);
+        }
+
+        private async Task StopChatAsync(bool updateStatus)
+        {
+            var oldTask = receiveTask;
+            var oldCancellation = cancellation;
+
+            try { oldCancellation?.Cancel(); } catch { }
+            try { socket?.Abort(); } catch { }
+
+            if (oldTask != null)
+            {
+                try { await oldTask; }
+                catch (Exception ex) { Debug.LogWarning("Aura chat shutdown: " + ex.Message); }
+            }
+
+            try { socket?.Dispose(); } catch { }
+            if (cancellation == oldCancellation)
+            {
+                cancellation?.Dispose();
+                cancellation = null;
+            }
+
+            receiveTask = null;
+            isConnecting = false;
+            isConnected = false;
+            joinRequested = false;
+            if (updateStatus) SetStatus("Отключено");
+        }
+    }
+}, 'с')
+                .Replace('а', 'а').Replace('е', 'е').Replace('о', 'о').Replace('р', 'р')
+                .Replace('с', 'с').Replace('у', 'у').Replace('х', 'х');
+            string[] tokens = System.Text.RegularExpressions.Regex.Split(lower, @"[^\p{L}\p{N}@\$]+");
+            string[] roots = {
+                // Russian
+                "хуй", "хуя", "хуе", "хуи", "пизд", "еба", "ебу", "ебл", "ебн", "бля", "бляд",
+                "мудак", "мудил", "долбо", "залуп", "шлюх", "гандон", "говн", "дерьм", "сук",
+                "нахер", "нахуй", "похер", "похуй", "ублюд", "мраз", "чмо", "сволоч",
+                // English
+                "fuck", "shit", "bitch", "cunt", "asshole", "motherf", "bastard", "dickhead",
+                "dick", "cock", "pussy", "whore", "slut", "twat", "wanker", "prick",
+                // Spanish / Portuguese
+                "puta", "puto", "mierda", " coño", "joder", "carajo", " porra", "foda", "fod",
+                // French / German / Italian / Dutch
+                "merde", "putain", "connard", "scheiss", "scheiß", "arsch", "fotze", "hurensohn",
+                "stronzo", "cazzo", "merda", "kut", "kanker", "tering"
+            };
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string token = tokens[i].Trim();
+                if (token.Length == 0) continue;
+                // Remove separators inside a token to catch forms such as f.u.c.k or х у й.
+                string compact = System.Text.RegularExpressions.Regex.Replace(token, @"[^\p{L}\p{N}]", "");
+                if (compact.Length < 2) continue;
+                for (int j = 0; j < roots.Length; j++)
+                {
+                    string root = roots[j].Trim();
+                    if (root.Length > 0 && compact.Contains(root)) return true;
+                }
+            }
+            // Also catch spaced-out spellings across individual tokens.
+            string joined = System.Text.RegularExpressions.Regex.Replace(lower, @"[^\p{L}\p{N}]", "");
+            for (int j = 0; j < roots.Length; j++)
+            {
+                string root = roots[j].Trim();
+                if (root.Length >= 3 && joined.Contains(root)) return true;
+            }
+            return false;
         }
 
         private void BuildBanwordCorner(Transform parent)
