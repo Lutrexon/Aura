@@ -111,6 +111,15 @@ namespace Aura
         private Sprite auraProgressSprite;
         private GameObject connectionTabContent;
         private GameObject phrasesChatTabContent;
+        private GameObject topPhrasesTabContent;
+        private GameObject topChattersTabContent;
+        private Image topPhrasesTabImage;
+        private Image topChattersTabImage;
+        private Text topPhrasesText;
+        private Text topChattersText;
+        private readonly Dictionary<string, int> phraseCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, int> chatterCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> phraseDisplay = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private Image connectionTabImage;
         private Image phrasesChatTabImage;
         private RectTransform auraCounterTransform;
@@ -233,11 +242,15 @@ namespace Aura
             var title = MakeText(panel.transform, "AURA  /  TWITCH CHAT", 25, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
             title.color = new Color(0.72f, 0.55f, 1f);
 
-            // Two real tabs: only one content container is active at a time.
-            MakeButton(panel.transform, "ПОДКЛЮЧЕНИЕ", new Vector2(16, -58), new Vector2(252, 34), () => SetLeftTab(true));
-            MakeButton(panel.transform, "ФРАЗЫ И ЧАТ", new Vector2(276, -58), new Vector2(268, 34), () => SetLeftTab(false));
-            connectionTabImage = panel.transform.Find("ПОДКЛЮЧЕНИЕ").GetComponent<Image>();
-            phrasesChatTabImage = panel.transform.Find("ФРАЗЫ И ЧАТ").GetComponent<Image>();
+            // Four tabs: connection, chat/settings, frequent phrases and active chatters.
+            MakeButton(panel.transform, "ПОДКЛ.", new Vector2(16, -58), new Vector2(126, 34), () => SetLeftTab(0));
+            MakeButton(panel.transform, "ЧАТ", new Vector2(148, -58), new Vector2(126, 34), () => SetLeftTab(1));
+            MakeButton(panel.transform, "ТОП ФРАЗ", new Vector2(280, -58), new Vector2(126, 34), () => SetLeftTab(2));
+            MakeButton(panel.transform, "ТОП ЧАТТЕРЫ", new Vector2(412, -58), new Vector2(132, 34), () => SetLeftTab(3));
+            connectionTabImage = panel.transform.Find("ПОДКЛ.").GetComponent<Image>();
+            phrasesChatTabImage = panel.transform.Find("ЧАТ").GetComponent<Image>();
+            topPhrasesTabImage = panel.transform.Find("ТОП ФРАЗ").GetComponent<Image>();
+            topChattersTabImage = panel.transform.Find("ТОП ЧАТТЕРЫ").GetComponent<Image>();
 
             connectionTabContent = new GameObject("Connection Tab Content", typeof(RectTransform));
             connectionTabContent.transform.SetParent(panel.transform, false);
@@ -293,7 +306,11 @@ namespace Aura
             chatScroll = scrollObject.GetComponent<ScrollRect>();
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(phrasesChatTabContent.transform, "F1 — скрыть/показать панели. Сбор ауры продолжится в фоне.", 11, FontStyle.Italic, new Vector2(16, -542), new Vector2(520, 20), TextAnchor.MiddleLeft);
-            SetLeftTab(true);
+
+            topPhrasesTabContent = CreateStatsTab("Top Phrases Tab Content", "ТОП-10 ЧАСТЫХ ФРАЗ", out topPhrasesText);
+            topChattersTabContent = CreateStatsTab("Top Chatters Tab Content", "ТОП-10 АКТИВНЫХ ЧАТТЕРОВ", out topChattersText);
+            RefreshChatStats();
+            SetLeftTab(0);
 
             evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(285, -115), new Vector2(520, 650), new Color(0.051f, 0.039f, 0.102f, 0.98f));
             evolutionPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
@@ -739,6 +756,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void AddChatMessage(string displayName, string color, string badges, string message, string userId)
         {
             if (chatRowsRoot == null) return;
+            RecordChatStats(displayName, message);
             var row = new GameObject("Chat Message", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(chatRowsRoot, false);
             var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
@@ -916,7 +934,82 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (auraProgressFill != null) auraProgressTarget = progress;
         }
 
-        private void SetLeftTab(bool showConnection)
+        private GameObject CreateStatsTab(string objectName, string heading, out Text contentText)
+        {
+            var rootObject = new GameObject(objectName, typeof(RectTransform));
+            rootObject.transform.SetParent(panel.transform, false);
+            var root = rootObject.GetComponent<RectTransform>();
+            root.anchorMin = new Vector2(0, 1); root.anchorMax = new Vector2(0, 1); root.pivot = new Vector2(0, 1);
+            root.anchoredPosition = new Vector2(0, -104); root.sizeDelta = new Vector2(560, 530);
+
+            var headingText = MakeText(rootObject.transform, heading, 13, FontStyle.Bold, new Vector2(16, -12), new Vector2(520, 28), TextAnchor.MiddleLeft);
+            headingText.color = new Color(0.72f, 0.58f, 1f);
+            contentText = MakeText(rootObject.transform, "Пока нет данных. Статистика собирается после подключения к чату.", 15, FontStyle.Normal, new Vector2(20, -52), new Vector2(510, 450), TextAnchor.UpperLeft);
+            contentText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            contentText.verticalOverflow = VerticalWrapMode.Overflow;
+            rootObject.SetActive(false);
+            return rootObject;
+        }
+
+        private void RecordChatStats(string displayName, string message)
+        {
+            string chatterKey = (displayName ?? "").Trim();
+            if (!string.IsNullOrEmpty(chatterKey))
+            {
+                int count;
+                chatterCounts.TryGetValue(chatterKey, out count);
+                chatterCounts[chatterKey] = count + 1;
+            }
+
+            string phrase = System.Text.RegularExpressions.Regex.Replace((message ?? "").Trim(), @"\\s+", " ");
+            if (phrase.Length > 0)
+            {
+                string key = phrase.ToLowerInvariant();
+                int count;
+                phraseCounts.TryGetValue(key, out count);
+                phraseCounts[key] = count + 1;
+                if (!phraseDisplay.ContainsKey(key)) phraseDisplay[key] = phrase;
+            }
+            RefreshChatStats();
+        }
+
+        private void RefreshChatStats()
+        {
+            if (topPhrasesText != null)
+                topPhrasesText.text = BuildTopStats(phraseCounts, phraseDisplay, "сообщений");
+            if (topChattersText != null)
+                topChattersText.text = BuildTopStats(chatterCounts, null, "сообщений");
+        }
+
+        private static string BuildTopStats(Dictionary<string, int> counts, Dictionary<string, string> displayNames, string suffix)
+        {
+            if (counts.Count == 0) return "Пока нет данных. Статистика собирается после подключения к чату.";
+            var entries = new List<KeyValuePair<string, int>>(counts);
+            entries.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
+            var result = new StringBuilder();
+            int limit = Math.Min(10, entries.Count);
+            for (int i = 0; i < limit; i++)
+            {
+                string name = displayNames != null && displayNames.ContainsKey(entries[i].Key) ? displayNames[entries[i].Key] : entries[i].Key;
+                result.Append(i + 1).Append(". ").Append(name).Append(" — ").Append(entries[i].Value).Append(" ").Append(suffix).Append("\\n");
+            }
+            return result.ToString().TrimEnd();
+        }
+
+        private void SetLeftTab(int selectedTab)
+        {
+            if (connectionTabContent != null) connectionTabContent.SetActive(selectedTab == 0);
+            if (phrasesChatTabContent != null) phrasesChatTabContent.SetActive(selectedTab == 1);
+            if (topPhrasesTabContent != null) topPhrasesTabContent.SetActive(selectedTab == 2);
+            if (topChattersTabContent != null) topChattersTabContent.SetActive(selectedTab == 3);
+            Color active = new Color(0.55f, 0.34f, 0.88f, 1f);
+            Color inactive = new Color(0.16f, 0.11f, 0.25f, 1f);
+            if (connectionTabImage != null) connectionTabImage.color = selectedTab == 0 ? active : inactive;
+            if (phrasesChatTabImage != null) phrasesChatTabImage.color = selectedTab == 1 ? active : inactive;
+            if (topPhrasesTabImage != null) topPhrasesTabImage.color = selectedTab == 2 ? active : inactive;
+            if (topChattersTabImage != null) topChattersTabImage.color = selectedTab == 3 ? active : inactive;
+        }
+
         {
             if (connectionTabContent != null) connectionTabContent.SetActive(showConnection);
             if (phrasesChatTabContent != null) phrasesChatTabContent.SetActive(!showConnection);
