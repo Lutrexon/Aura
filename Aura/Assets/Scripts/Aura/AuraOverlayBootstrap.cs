@@ -638,9 +638,30 @@ namespace Aura
             topicRoot.anchoredPosition = new Vector2(0, -104); topicRoot.sizeDelta = new Vector2(560, 530);
             var topicHeading = MakeText(topicTabContent.transform, "О ЧЁМ СЕЙЧАС ГОВОРИТ ЧАТ", 15, FontStyle.Bold, new Vector2(16, -10), new Vector2(520, 28), TextAnchor.MiddleLeft);
             topicHeading.color = new Color(0.65f, 0.88f, 1f);
-            var topicCard = MakePanel(topicTabContent.transform, "Topic Summary Card", new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -48), new Vector2(528, 460), new Color(0.075f, 0.065f, 0.14f, 1f));
-            topicSummaryText = MakeText(topicCard.transform, "Жду сообщения чата…", 14, FontStyle.Normal, new Vector2(16, -14), new Vector2(496, 432), TextAnchor.UpperLeft);
-            topicSummaryText.horizontalOverflow = HorizontalWrapMode.Wrap; topicSummaryText.verticalOverflow = VerticalWrapMode.Overflow;
+            var topicScrollObject = new GameObject("Topics Scroll View", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            topicScrollObject.transform.SetParent(topicTabContent.transform, false);
+            var topicScrollRect = topicScrollObject.GetComponent<RectTransform>();
+            topicScrollRect.anchorMin = new Vector2(0, 0); topicScrollRect.anchorMax = new Vector2(1, 1);
+            topicScrollRect.offsetMin = new Vector2(14, 8); topicScrollRect.offsetMax = new Vector2(-14, -46);
+            topicScrollObject.GetComponent<Image>().color = new Color(0.045f, 0.035f, 0.075f, 1f);
+            var topicViewportObject = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            topicViewportObject.transform.SetParent(topicScrollObject.transform, false);
+            var topicViewport = topicViewportObject.GetComponent<RectTransform>();
+            topicViewport.anchorMin = Vector2.zero; topicViewport.anchorMax = Vector2.one; topicViewport.offsetMin = Vector2.zero; topicViewport.offsetMax = Vector2.zero;
+            var topicContentObject = new GameObject("Topics Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            topicContentObject.transform.SetParent(topicViewport, false);
+            var topicContent = topicContentObject.GetComponent<RectTransform>();
+            topicContent.anchorMin = new Vector2(0, 1); topicContent.anchorMax = new Vector2(1, 1); topicContent.pivot = new Vector2(0.5f, 1); topicContent.sizeDelta = Vector2.zero;
+            var topicLayout = topicContentObject.GetComponent<VerticalLayoutGroup>();
+            topicLayout.padding = new RectOffset(10, 10, 10, 10); topicLayout.spacing = 10;
+            topicLayout.childControlWidth = true; topicLayout.childControlHeight = true; topicLayout.childForceExpandWidth = true; topicLayout.childForceExpandHeight = false;
+            topicContentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var topicScroll = topicScrollObject.GetComponent<ScrollRect>();
+            topicScroll.viewport = topicViewport; topicScroll.content = topicContent; topicScroll.horizontal = false; topicScroll.vertical = true;
+            topicScroll.scrollSensitivity = 20f; topicScroll.movementType = ScrollRect.MovementType.Clamped; topicScroll.decelerationRate = 0.12f;
+            topicSummaryText = null;
+            BuildTopicSections(topicContent);
+
             RefreshChatTopics();
             RefreshChatStats();
             SetLeftTab(0);
@@ -1658,86 +1679,175 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             RefreshChatMood();
         }
 
+        private RectTransform topicMainRows;
+        private RectTransform topicQuestionRows;
+        private RectTransform topicContextRows;
+        private Text topicStatsLabel;
+
+        private void BuildTopicSections(Transform content)
+        {
+            var intro = MakeText(content, "СВОДКА ВСЕГО ТЕКУЩЕГО СТРИМА", 11, FontStyle.Bold, Vector2.zero, new Vector2(500, 20), TextAnchor.MiddleLeft);
+            intro.color = new Color(0.65f, 0.58f, 0.82f);
+            var topicsCard = CreateTopicSection(content, "ГЛАВНЫЕ ТЕМЫ", "Последние 120 сообщений", out topicMainRows);
+            var questionsCard = CreateTopicSection(content, "ВОПРОСЫ ЗРИТЕЛЕЙ", "Что спрашивают в чате", out topicQuestionRows);
+            var contextCard = CreateTopicSection(content, "ПОСЛЕДНИЙ КОНТЕКСТ", "Последние реплики чата", out topicContextRows);
+            var note = CreateTopicCard(content, "Пояснение");
+            var noteText = CreateTopicText(note.transform, "Темы выделяются по повторяющимся словам и вопросам. Это ориентир, а не полноценное понимание смысла.", 11, FontStyle.Normal, new Color(0.60f, 0.57f, 0.72f));
+            noteText.gameObject.AddComponent<LayoutElement>().preferredHeight = 34;
+            topicStatsLabel = CreateTopicText(topicsCard.transform, "Пока нет сообщений", 10, FontStyle.Normal, new Color(0.65f, 0.61f, 0.76f));
+            topicStatsLabel.transform.SetAsFirstSibling();
+        }
+
+        private GameObject CreateTopicCard(Transform parent, string name)
+        {
+            var card = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter), typeof(Outline));
+            card.transform.SetParent(parent, false);
+            card.GetComponent<Image>().color = new Color(0.105f, 0.082f, 0.16f, 1f);
+            var outline = card.GetComponent<Outline>(); outline.effectColor = new Color(0.28f, 0.20f, 0.42f, 0.55f); outline.effectDistance = new Vector2(1, -1);
+            var layout = card.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(14, 14, 12, 12); layout.spacing = 7;
+            layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            card.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return card;
+        }
+
+        private GameObject CreateTopicSection(Transform parent, string title, string subtitle, out RectTransform rows)
+        {
+            var card = CreateTopicCard(parent, title + " Card");
+            var heading = CreateTopicText(card.transform, title, 14, FontStyle.Bold, new Color(0.88f, 0.78f, 1f));
+            heading.gameObject.AddComponent<LayoutElement>().preferredHeight = 22;
+            var sub = CreateTopicText(card.transform, subtitle, 10, FontStyle.Normal, new Color(0.62f, 0.58f, 0.74f));
+            sub.gameObject.AddComponent<LayoutElement>().preferredHeight = 16;
+            var root = new GameObject(title + " Rows", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            root.transform.SetParent(card.transform, false);
+            var layout = root.GetComponent<VerticalLayoutGroup>(); layout.spacing = 6;
+            layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            root.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            rows = root.GetComponent<RectTransform>();
+            return card;
+        }
+
+        private Text CreateTopicText(Transform parent, string value, int size, FontStyle style, Color color)
+        {
+            var go = new GameObject("Text", typeof(RectTransform), typeof(Text), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            var text = go.GetComponent<Text>(); text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.text = value; text.fontSize = size; text.fontStyle = style; text.color = color;
+            text.alignment = TextAnchor.MiddleLeft; text.supportRichText = true;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap; text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            go.GetComponent<LayoutElement>().flexibleWidth = 1;
+            return text;
+        }
+
+        private void AddTopicRow(Transform parent, string word, int count, bool featured, string suffix)
+        {
+            var row = new GameObject("Topic Row", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+            row.GetComponent<Image>().color = featured ? new Color(0.25f, 0.16f, 0.39f, 1f) : new Color(0.075f, 0.060f, 0.12f, 1f);
+            var layout = row.GetComponent<HorizontalLayoutGroup>(); layout.padding = new RectOffset(10, 10, 5, 5); layout.spacing = 8;
+            layout.childAlignment = TextAnchor.MiddleLeft; layout.childControlWidth = true; layout.childControlHeight = true;
+            layout.childForceExpandWidth = false; layout.childForceExpandHeight = false;
+            row.GetComponent<LayoutElement>().minHeight = 31; row.GetComponent<LayoutElement>().preferredHeight = 31;
+            var label = CreateTopicText(row.transform, word, 13, FontStyle.Bold, new Color(0.94f, 0.92f, 1f));
+            label.alignment = TextAnchor.MiddleLeft; label.gameObject.GetComponent<LayoutElement>().flexibleWidth = 1;
+            var badge = new GameObject("Count Badge", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            badge.transform.SetParent(row.transform, false); badge.GetComponent<Image>().color = featured ? new Color(0.48f, 0.29f, 0.72f, 1f) : new Color(0.20f, 0.15f, 0.29f, 1f);
+            badge.GetComponent<LayoutElement>().preferredWidth = 76; badge.GetComponent<LayoutElement>().minWidth = 76; badge.GetComponent<LayoutElement>().preferredHeight = 23;
+            var badgeText = CreateTopicText(badge.transform, "×" + count + suffix, 10, FontStyle.Bold, new Color(0.94f, 0.88f, 1f));
+            badgeText.alignment = TextAnchor.MiddleCenter; badgeText.rectTransform.anchorMin = Vector2.zero; badgeText.rectTransform.anchorMax = Vector2.one;
+            badgeText.rectTransform.offsetMin = Vector2.zero; badgeText.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        private void AddTopicContext(Transform parent, string raw)
+        {
+            string sample = (raw ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            if (sample.Length == 0) return;
+            if (sample.Length > 150) sample = sample.Substring(0, 147) + "…";
+            sample = EscapeRichText(sample);
+            sample = System.Text.RegularExpressions.Regex.Replace(sample, @"(@[A-Za-z0-9_]{2,})", "<color=#C7A7FF><b>$1</b></color>");
+            var bubble = new GameObject("Chat Context Bubble", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            bubble.transform.SetParent(parent, false); bubble.GetComponent<Image>().color = new Color(0.075f, 0.060f, 0.12f, 1f);
+            var layout = bubble.GetComponent<HorizontalLayoutGroup>(); layout.padding = new RectOffset(0, 10, 7, 7); layout.spacing = 10;
+            layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = false; layout.childForceExpandHeight = false;
+            bubble.GetComponent<LayoutElement>().minHeight = 42; bubble.GetComponent<LayoutElement>().preferredHeight = 42;
+            var stripe = new GameObject("Accent", typeof(RectTransform), typeof(Image), typeof(LayoutElement)); stripe.transform.SetParent(bubble.transform, false);
+            stripe.GetComponent<Image>().color = new Color(0.62f, 0.40f, 0.92f, 1f);
+            stripe.GetComponent<LayoutElement>().preferredWidth = 3; stripe.GetComponent<LayoutElement>().minWidth = 3; stripe.GetComponent<LayoutElement>().minHeight = 28;
+            var quote = CreateTopicText(bubble.transform, "“" + sample + "”", 11, FontStyle.Normal, new Color(0.88f, 0.86f, 0.94f));
+            quote.gameObject.GetComponent<LayoutElement>().flexibleWidth = 1;
+        }
+
+        private bool IsTopicStopWord(string word)
+        {
+            if (string.IsNullOrEmpty(word)) return true;
+            string[] stopWords = {
+                "привет","стрим","стрима","стриме","стриму","возможно","заметил","работает","хаха","ахах","хах","чате","чат","чатe","сейчас","сегодня","вообще","короче","типа","значит","просто","очень","только","потом","потому","кстати","наверное","кажется","будет","может","можно","нужно","надо","зачем","почему","когда","куда","откуда","какой","какая","какие","который","которая","которые","этот","эта","эти","того","тебя","меня","него","него","нее","они","она","оно","все","всё","есть","был","была","были","это","как","что","так","там","тут","вот","для","или","если","уже","еще","ещё","тоже","мне","его","мы","вы","да","нет","ну","не","но","и","а","я","ты","он","по","на","за","из","до","от","же","ли","бы","то","при","над","под","без","про","об","the","and","you","are","for","that","this","with","what","why","how","https","http","www","com","net","lol","lmao"
+            };
+            for (int i = 0; i < stopWords.Length; i++) if (string.Equals(word, stopWords[i], StringComparison.OrdinalIgnoreCase)) return true;
+            if (word.Length < 4 || System.Text.RegularExpressions.Regex.IsMatch(word, @"^\d+$")) return true;
+            if (word.Contains("http") || word.Contains("www") || word.Contains("twitchtv")) return true;
+            return false;
+        }
+
         private void RefreshChatTopics()
         {
-            if (topicSummaryText == null) return;
+            if (topicMainRows == null || topicQuestionRows == null || topicContextRows == null) return;
+            topicMainRows.DetachChildren();
+            topicQuestionRows.DetachChildren();
+            topicContextRows.DetachChildren();
+            if (topicStatsLabel != null) topicStatsLabel.text = "Сообщений за подключение: " + streamChatMessages.Count;
             if (streamChatMessages.Count == 0)
             {
-                topicSummaryText.text = "НОВЫЙ СТРИМ · ИСТОРИЯ ПОКА ПУСТА\n\nВкладка собирает все сообщения с момента подключения. При следующем подключении история начнётся заново.";
+                CreateTopicText(topicMainRows, "Пока недостаточно данных для выделения тем.", 12, FontStyle.Italic, new Color(0.66f, 0.62f, 0.76f));
+                CreateTopicText(topicQuestionRows, "Пока нет вопросов от зрителей.", 12, FontStyle.Italic, new Color(0.66f, 0.62f, 0.76f));
+                CreateTopicText(topicContextRows, "Новые реплики появятся здесь после подключения к чату.", 12, FontStyle.Italic, new Color(0.66f, 0.62f, 0.76f));
                 return;
             }
-
-            var stop = new HashSet<string>(new[] {
-                "это", "как", "что", "так", "там", "тут", "вот", "для", "или", "если", "уже", "еще", "ещё", "просто", "очень", "тоже", "мне", "меня", "тебя", "его", "нее", "нее", "они", "она", "оно", "мы", "вы", "они", "все", "всё", "да", "нет", "ну", "не", "но", "и", "а", "я", "ты", "он", "по", "на", "за", "из", "до", "от", "же", "ли", "бы", "то", "этот", "эта", "эти", "этого", "когда", "почему", "зачем", "куда", "где", "кто", "чем", "надо", "можно", "будет", "был", "была", "были", "есть", "нету", "ага", "хаха", "ахах", "лол", "кек", "ору", "ах", "омг", "the", "and", "you", "are", "for", "that", "this", "with", "what", "why", "how", "lol", "lmao"
-            }, StringComparer.OrdinalIgnoreCase);
             var allTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var questionTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            int questionMessageCount = 0;
-            int laughMessageCount = 0;
-            var laughExamples = new List<string>();
+            int windowStart = Math.Max(0, streamChatMessages.Count - 120);
             for (int i = 0; i < streamChatMessages.Count; i++)
             {
                 string message = streamChatMessages[i] ?? "";
-                string lowerMessage = message.ToLowerInvariant();
-                if (message.Contains("?") || message.Contains("？")) questionMessageCount++;
-                if (ContainsAny(lowerMessage, new[] { "ахах", "хах", "хех", "лол", "ору", "смешно", "угар", "кек", "lmao", "lol", "rofl", "kekw", "lul", "😂", "🤣", "💀", "omegalul" }))
-                {
-                    laughMessageCount++;
-                    if (laughExamples.Count < 4) { string sample = message.Replace("\r", " ").Replace("\n", " "); if (sample.Length > 105) sample = sample.Substring(0, 102) + "…"; laughExamples.Add(sample); }
-                }
-                string[] words = System.Text.RegularExpressions.Regex.Split(message.ToLowerInvariant(), @"[^\p{L}\p{N}_]+");
                 bool question = message.Contains("?") || message.Contains("？");
+                string[] words = System.Text.RegularExpressions.Regex.Split(message.ToLowerInvariant(), @"[^\p{L}\p{N}_]+");
                 for (int j = 0; j < words.Length; j++)
                 {
                     string word = words[j].Trim('_');
-                    if (word.Length < 4 || stop.Contains(word) || System.Text.RegularExpressions.Regex.IsMatch(word, @"^\d+$")) continue;
-                    int count;
-                    allTopics.TryGetValue(word, out count); allTopics[word] = count + 1;
+                    if (IsTopicStopWord(word)) continue;
+                    int count; allTopics.TryGetValue(word, out count); allTopics[word] = count + 1;
                     if (question) { questionTopics.TryGetValue(word, out count); questionTopics[word] = count + 1; }
                 }
             }
-
-            var ranked = new List<KeyValuePair<string, int>>(allTopics);
-            ranked.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
-            var questions = new List<KeyValuePair<string, int>>(questionTopics);
-            questions.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
-            var output = new StringBuilder();
-            output.Append("ИТОГ ВСЕГО СТРИМА · ").Append(streamChatMessages.Count).Append(" СООБЩЕНИЙ\n");
-            output.Append("Вопросов в чате: ").Append(questionMessageCount).Append(" · Сообщений с маркерами смеха: ").Append(laughMessageCount).Append("\n\n");
-            output.Append("О ЧЁМ ГОВОРИЛИ\n");
-            if (ranked.Count == 0) output.Append("Пока не удалось выделить устойчивые темы. Чат общается короткими репликами или эмотами.\n");
-            else
+            var ranked = new List<KeyValuePair<string, int>>();
+            foreach (var pair in allTopics) ranked.Add(pair);
+            ranked.Sort((a,b) => b.Value.CompareTo(a.Value));
+            var questions = new List<KeyValuePair<string, int>>();
+            foreach (var pair in questionTopics) questions.Add(pair);
+            questions.Sort((a,b) => b.Value.CompareTo(a.Value));
+            int topicShown = 0;
+            for (int i = 0; i < ranked.Count && topicShown < 8; i++)
             {
-                int limit = Math.Min(8, ranked.Count);
-                for (int i = 0; i < limit; i++)
-                    output.Append("• ").Append(ranked[i].Key).Append("  — ").Append(ranked[i].Value).Append(" упомин.\n");
+                if (ranked[i].Value < 2) continue;
+                AddTopicRow(topicMainRows, ranked[i].Key, ranked[i].Value, topicShown == 0, "");
+                topicShown++;
             }
-
-            output.Append("\nНАД ЧЕМ СМЕЯЛИСЬ / КАК РЕАГИРОВАЛИ\n");
-            if (laughExamples.Count == 0) output.Append("Явных маркеров смеха пока не найдено.\n");
-            else for (int i = 0; i < laughExamples.Count; i++) output.Append("• «").Append(laughExamples[i]).Append("»\n");
-
-            output.Append("\nЧТО ИНТЕРЕСОВАЛО ЗРИТЕЛЕЙ (ВОПРОСЫ)\n");
-            if (questions.Count == 0) output.Append("Явных вопросов пока мало.\n");
-            else
+            if (topicShown == 0) CreateTopicText(topicMainRows, "Пока недостаточно данных для выделения устойчивых тем.", 12, FontStyle.Italic, new Color(0.66f, 0.62f, 0.76f));
+            int questionShown = 0;
+            for (int i = 0; i < questions.Count && questionShown < 6; i++)
             {
-                int limit = Math.Min(6, questions.Count);
-                for (int i = 0; i < limit; i++)
-                    output.Append("• ").Append(questions[i].Key).Append("  — ").Append(questions[i].Value).Append(" упомин. в вопросах\n");
+                if (questions[i].Value < 1) continue;
+                AddTopicRow(topicQuestionRows, questions[i].Key, questions[i].Value, questionShown == 0, " вопр.");
+                questionShown++;
             }
-
-            output.Append("\nПОСЛЕДНИЕ РЕПЛИКИ ДЛЯ КОНТЕКСТА\n");
+            if (questionShown == 0) CreateTopicText(topicQuestionRows, "Пока недостаточно данных по вопросам.", 12, FontStyle.Italic, new Color(0.66f, 0.62f, 0.76f));
             int shown = 0;
             for (int i = streamChatMessages.Count - 1; i >= 0 && shown < 5; i--)
             {
-                string sample = (streamChatMessages[i] ?? "").Replace("\r", " ").Replace("\n", " ");
-                if (sample.Length > 112) sample = sample.Substring(0, 109) + "…";
-                if (sample.Length == 0) continue;
-                output.Append("• ").Append(sample).Append("\n");
+                AddTopicContext(topicContextRows, streamChatMessages[i]);
                 shown++;
             }
-            output.Append("\nВся история этого подключения учитывается целиком. Темы и смех выделяются по словам и эмотам, поэтому сводка ориентировочная.");
-            topicSummaryText.text = output.ToString();
         }
 
         private void RefreshChatMood()
