@@ -943,7 +943,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     {
                         if (channelInput != null) channelInput.text = saved;
                         if (channelHistoryPanel != null) channelHistoryPanel.SetActive(false);
-                        SetStatus("Выбран канал из истории. Нажми «Подключить».");
+                        StartChat();
                     });
             }
         }
