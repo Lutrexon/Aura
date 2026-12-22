@@ -36,6 +36,57 @@ namespace Aura
         }
     }
 
+
+    public sealed class AuraLabWindowDrag : MonoBehaviour, IBeginDragHandler, IDragHandler
+    {
+        public RectTransform target;
+        public Canvas canvas;
+        private Vector2 pointerOffset;
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(target, eventData.position, eventData.pressEventCamera, out pointerOffset);
+        }
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            RectTransform parent = target.parent as RectTransform;
+            Vector2 point;
+            if (parent != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out point))
+            {
+                target.anchoredPosition = point - pointerOffset;
+                target.SetAsLastSibling();
+            }
+        }
+    }
+
+    public sealed class AuraLabWindowResize : MonoBehaviour, IBeginDragHandler, IDragHandler
+    {
+        public RectTransform target;
+        public Canvas canvas;
+        public Vector2 minSize = new Vector2(680, 480);
+        private Vector2 startPointer;
+        private Vector2 startSize;
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            startSize = target.sizeDelta;
+            RectTransform parent = target.parent as RectTransform;
+            if (parent != null) RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out startPointer);
+        }
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            RectTransform parent = target.parent as RectTransform;
+            Vector2 point;
+            if (parent != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out point))
+            {
+                Vector2 delta = point - startPointer;
+                target.sizeDelta = new Vector2(Mathf.Max(minSize.x, startSize.x + delta.x), Mathf.Max(minSize.y, startSize.y - delta.y));
+            }
+        }
+    }
+
     public sealed class AuraOverlayController : MonoBehaviour
     {
         private const string SaveKey = "Aura.Total";
