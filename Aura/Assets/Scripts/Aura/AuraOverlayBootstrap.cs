@@ -229,11 +229,23 @@ namespace Aura
             channel = (value ?? "").Trim().TrimStart('#');
             if (Uri.TryCreate(channel, UriKind.Absolute, out var uri) && (uri.Host.Equals("twitch.tv", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase)))
             {
-                var parts = uri.AbsolutePath.Trim('/').Split('/');
-                channel = parts.Length > 0 ? parts[0] : "";
+                var parts = uri.AbsolutePath.Trim('/').Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+
+                // Twitch popout chat URLs look like /popout/{channel}/chat.
+                // The channel is the SECOND path segment, not "popout".
+                if (parts.Length >= 2 && parts[0].Equals("popout", StringComparison.OrdinalIgnoreCase))
+                    channel = parts[1];
+                else
+                    channel = parts.Length > 0 ? parts[0] : "";
             }
+
             channel = channel.Trim().TrimStart('#').ToLowerInvariant();
-            return channel.Length > 0 && channel.IndexOfAny(new[] { '/', ' ', '?' }) < 0;
+            if (channel.Length == 0) return false;
+            foreach (char c in channel)
+            {
+                if (!(char.IsLetterOrDigit(c) || c == '_')) return false;
+            }
+            return true;
         }
 
         private async Task ConnectAndReceive(CancellationToken token)
