@@ -100,6 +100,8 @@ namespace Aura
         private const string AuraPhraseKey = "Aura.TriggerPhrase";
         private const string AuraRemovePhraseKey = "Aura.RemoveTriggerPhrase";
         private const string PersistentDataKey = "Aura.PersistentData.v1";
+        private string GetChannelDataKey() { return PersistentDataKey + "." + (string.IsNullOrEmpty(currentChannel) ? "default" : currentChannel.Trim().ToLowerInvariant()); }
+        private string GetChannelAuraKey() { return SaveKey + "." + (string.IsNullOrEmpty(currentChannel) ? "default" : currentChannel.Trim().ToLowerInvariant()); }
 
         private static readonly string[] RankAdjectives = { "Чатовый", "Эфирный", "Клипнутый", "Рейдовый", "Подписочный", "Донатный", "Мемный", "Неоновый", "Галактический", "Легендарный" };
         private static readonly string[] RankRealms = { "стрима", "Twitch", "чата", "эфира", "сабпоезда", "рейда", "клип-цеха", "донатной башни", "мемной империи", "онлайн-вселенной" };
@@ -330,15 +332,23 @@ namespace Aura
             }
             data.amnestiedKeys.AddRange(shameFalsePositives);
             data.recentMessages.AddRange(recentChatMessages);
-            PlayerPrefs.SetString(PersistentDataKey, JsonUtility.ToJson(data));
-            PlayerPrefs.SetInt(SaveKey, aura);
+            PlayerPrefs.SetString(GetChannelDataKey(), JsonUtility.ToJson(data));
+            PlayerPrefs.SetInt(GetChannelAuraKey(), aura);
             PlayerPrefs.Save();
         }
 
         private void LoadPersistentData()
         {
-            string json = PlayerPrefs.GetString(PersistentDataKey, "");
-            if (string.IsNullOrEmpty(json)) { aura = PlayerPrefs.GetInt(SaveKey, 0); return; }
+            // Never allow collections from the previously selected channel to leak into this one.
+            phraseCounts.Clear(); phraseDisplay.Clear(); chatterCounts.Clear(); chatterUserIds.Clear();
+            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear(); shameSentiments.Clear(); shameFalsePositives.Clear();
+            lastUserMessages.Clear(); repeatedUserMessages.Clear(); recentChatMessages.Clear();
+            positiveWordWins = negativeWordWins = 0;
+            moodPositive = moodNegative = moodSarcasm = moodBoredom = moodHype = moodQuestions = moodCommands = moodGreetings = moodEmotes = moodStreamerPositive = moodStreamerNegative = moodToxicity = moodMessageTotal = 0;
+            string json = PlayerPrefs.GetString(GetChannelDataKey(), "");
+            bool migratingLegacyData = string.IsNullOrEmpty(json) && currentChannel.Equals("lui_trix", StringComparison.OrdinalIgnoreCase);
+            if (migratingLegacyData) json = PlayerPrefs.GetString(PersistentDataKey, "");
+            if (string.IsNullOrEmpty(json)) { aura = PlayerPrefs.GetInt(GetChannelAuraKey(), migratingLegacyData ? PlayerPrefs.GetInt(SaveKey, 0) : 0); return; }
             try
             {
                 var data = JsonUtility.FromJson<AuraPersistentData>(json);
@@ -364,7 +374,8 @@ namespace Aura
                     shameReasons[item.key] = item.reason ?? "Нет описания"; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = savedName; shameUserIds[item.key] = item.userId ?? ""; shameCategories[item.key] = item.category ?? ""; shameSentiments[item.key] = item.sentiment ?? "unknown"; shameEvidence[item.key] = item.evidence ?? new List<string>();
                 }
                 if (removedBotDossiers) SavePersistentData();
-                recentChatMessages.Clear(); if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
+                if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
+                if (migratingLegacyData) SavePersistentData();
             }
             catch (Exception ex) { Debug.LogWarning("Aura save data could not be loaded: " + ex.Message); aura = PlayerPrefs.GetInt(SaveKey, 0); }
         }
@@ -392,8 +403,8 @@ namespace Aura
         {
             // Reset only application statistics. Keep Twitch credentials, selected channel,
             // phrase settings and the live IRC connection untouched.
-            PlayerPrefs.DeleteKey(PersistentDataKey);
-            PlayerPrefs.SetInt(SaveKey, 0);
+            PlayerPrefs.DeleteKey(GetChannelDataKey());
+            PlayerPrefs.SetInt(GetChannelAuraKey(), 0);
             PlayerPrefs.Save();
             aura = 0; positiveWordWins = 0; negativeWordWins = 0;
             phraseCounts.Clear(); phraseDisplay.Clear(); chatterCounts.Clear(); chatterUserIds.Clear();
@@ -414,6 +425,9 @@ namespace Aura
             Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Normal;
             Application.targetFrameRate = 30;
 
+            string savedChannelInput = PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl);
+            string restoredChannel;
+            if (TryGetChannel(savedChannelInput, out restoredChannel)) currentChannel = restoredChannel;
             LoadPersistentData();
             BuildUi();
             RefreshAura(); RefreshChatStats(); RefreshShameCorner(); RefreshWordArena(); RefreshAuraLab();
@@ -785,10 +799,18 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 return;
             }
 
-            if (!TryGetChannel(channelInput != null ? channelInput.text : DefaultChannelUrl, out currentChannel))
+            string requestedChannel;
+            if (!TryGetChannel(channelInput != null ? channelInput.text : DefaultChannelUrl, out requestedChannel))
             {
                 SetStatus("Не удалось определить канал. Вставь Twitch URL или имя канала.");
                 return;
+            }
+            if (!string.Equals(currentChannel, requestedChannel, StringComparison.OrdinalIgnoreCase))
+            {
+                SavePersistentData();
+                currentChannel = requestedChannel;
+                LoadPersistentData();
+                RefreshAura(); RefreshWordArena(); RefreshChatStats(); RefreshShameCorner(); RefreshBanwordCorner(); RefreshGoodCorner(); RefreshAuraLab();
             }
 
             // Save the exact input, so the last selected channel is restored on next launch.
