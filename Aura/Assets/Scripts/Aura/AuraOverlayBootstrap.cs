@@ -1690,16 +1690,14 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
         private void BuildTopicSections(Transform content)
         {
-            var intro = MakeText(content, "СВОДКА ВСЕГО ТЕКУЩЕГО СТРИМА", 11, FontStyle.Bold, Vector2.zero, new Vector2(500, 20), TextAnchor.MiddleLeft);
-            intro.color = new Color(0.65f, 0.58f, 0.82f);
+            topicStatsLabel = MakeText(content, "СВОДКА ВСЕГО ТЕКУЩЕГО СТРИМА", 11, FontStyle.Bold, Vector2.zero, new Vector2(500, 20), TextAnchor.MiddleLeft);
+            topicStatsLabel.color = new Color(0.65f, 0.58f, 0.82f);
             var topicsCard = CreateTopicSection(content, "ГЛАВНЫЕ ТЕМЫ", "Последние 120 сообщений", out topicMainRows);
             var questionsCard = CreateTopicSection(content, "ВОПРОСЫ ЗРИТЕЛЕЙ", "Что спрашивают в чате", out topicQuestionRows);
             var contextCard = CreateTopicSection(content, "ПОСЛЕДНИЙ КОНТЕКСТ", "Последние реплики чата", out topicContextRows);
             var note = CreateTopicCard(content, "Пояснение");
             var noteText = CreateTopicText(note.transform, "Темы выделяются по повторяющимся словам и вопросам. Это ориентир, а не полноценное понимание смысла.", 11, FontStyle.Normal, new Color(0.60f, 0.57f, 0.72f));
             noteText.gameObject.AddComponent<LayoutElement>().preferredHeight = 34;
-            topicStatsLabel = CreateTopicText(topicsCard.transform, "Пока нет сообщений", 10, FontStyle.Normal, new Color(0.65f, 0.61f, 0.76f));
-            topicStatsLabel.transform.SetAsFirstSibling();
         }
 
         private GameObject CreateTopicCard(Transform parent, string name)
@@ -1769,6 +1767,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (sample.Length == 0) return;
             if (sample.Length > 150) sample = sample.Substring(0, 147) + "…";
             sample = EscapeRichText(sample);
+            sample = System.Text.RegularExpressions.Regex.Replace(sample, @"^([^:]{1,30}:)", "<color=#C7A7FF><b>$1</b></color>");
             sample = System.Text.RegularExpressions.Regex.Replace(sample, @"(@[A-Za-z0-9_]{2,})", "<color=#C7A7FF><b>$1</b></color>");
             var bubble = new GameObject("Chat Context Bubble", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             bubble.transform.SetParent(parent, false); bubble.GetComponent<Image>().color = new Color(0.075f, 0.060f, 0.12f, 1f);
@@ -1819,7 +1818,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 for (int j = 0; j < words.Length; j++)
                 {
                     string word = words[j].Trim('_');
-                    if (IsTopicStopWord(word)) continue;
+                    if (word.StartsWith("@", StringComparison.Ordinal) || IsTopicStopWord(word)) continue;
                     int count; allTopics.TryGetValue(word, out count); allTopics[word] = count + 1;
                     if (question) { questionTopics.TryGetValue(word, out count); questionTopics[word] = count + 1; }
                 }
