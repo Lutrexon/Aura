@@ -1872,34 +1872,82 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             ClearStatsRows(shameCornerRowsRoot);
             if (shameReasons.Count == 0)
             {
-                CreateEmptyStatsRow(shameCornerRowsRoot, "Пока угол пуст. Если кто-то начнёт флудить, кидать ссылки или провоцировать — появится здесь.");
+                CreateEmptyStatsRow(shameCornerRowsRoot, "Пока тихо. Здесь появятся повторные ссылки, флуд, провокации и другие лёгкие чат-экспонаты.");
                 return;
             }
             var keys = new List<string>(shameReasons.Keys);
             keys.Sort((a, b) => shameCounts[b].CompareTo(shameCounts[a]));
             for (int i = 0; i < keys.Count; i++)
             {
-                string key = keys[i], userId;
+                string key = keys[i], userId, category;
                 shameUserIds.TryGetValue(key, out userId);
-                var row = CreateStatsRow(shameCornerRowsRoot, "Shame Entry " + i, i, 88);
-                var avatarObject = new GameObject("Shame Avatar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                avatarObject.transform.SetParent(row.transform, false);
-                var avatarLayout = avatarObject.GetComponent<LayoutElement>();
-                avatarLayout.minWidth = 58; avatarLayout.preferredWidth = 58; avatarLayout.minHeight = 58; avatarLayout.preferredHeight = 58;
-                var avatar = avatarObject.GetComponent<Image>();
-                avatar.color = new Color(0.32f, 0.18f, 0.25f, 1f); avatar.preserveAspect = true;
+                shameCategories.TryGetValue(key, out category);
+                string badge, icon;
+                Color accent, badgeColor;
+                GetShameCategoryStyle(category, out badge, out icon, out accent, out badgeColor);
+                var row = new GameObject("Shame Card " + i, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement), typeof(ContentSizeFitter));
+                row.transform.SetParent(shameCornerRowsRoot, false);
+                row.GetComponent<Image>().color = new Color(0.105f, 0.065f, 0.12f, 1f);
+                var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
+                rowLayout.padding = new RectOffset(12, 12, 10, 10); rowLayout.spacing = 12;
+                rowLayout.childAlignment = TextAnchor.MiddleLeft; rowLayout.childControlWidth = true; rowLayout.childControlHeight = true;
+                rowLayout.childForceExpandWidth = false; rowLayout.childForceExpandHeight = false;
+                var rowElement = row.GetComponent<LayoutElement>(); rowElement.minHeight = 82; rowElement.preferredHeight = 82; rowElement.flexibleWidth = 1;
+                row.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                var avatarSlot = new GameObject("Avatar Slot", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(LayoutElement));
+                avatarSlot.transform.SetParent(row.transform, false);
+                avatarSlot.GetComponent<Image>().color = new Color(0.24f, 0.15f, 0.25f, 1f);
+                var slotLayout = avatarSlot.GetComponent<LayoutElement>(); slotLayout.minWidth = 54; slotLayout.preferredWidth = 54; slotLayout.minHeight = 54; slotLayout.preferredHeight = 54;
+                var avatarObject = new GameObject("Avatar Image", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                avatarObject.transform.SetParent(avatarSlot.transform, false);
+                var avatarRect = avatarObject.GetComponent<RectTransform>(); avatarRect.anchorMin = Vector2.zero; avatarRect.anchorMax = Vector2.one; avatarRect.offsetMin = Vector2.zero; avatarRect.offsetMax = Vector2.zero;
+                var avatar = avatarObject.GetComponent<Image>(); avatar.color = new Color(0.32f, 0.18f, 0.25f, 1f); avatar.preserveAspect = true;
                 if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatar);
-                var text = MakeText(row.transform, shameDisplayNames[key] + "  ·  " + shameCounts[key] + " отмет.", 15, FontStyle.Bold, Vector2.zero, new Vector2(700, 28), TextAnchor.MiddleLeft);
-                text.rectTransform.anchorMin = new Vector2(0, 0.5f); text.rectTransform.anchorMax = new Vector2(1, 0.5f);
-                text.rectTransform.offsetMin = new Vector2(78, 16); text.rectTransform.offsetMax = new Vector2(-12, -2);
-                text.color = new Color(1f, 0.78f, 0.82f);
-                var reason = MakeText(row.transform, shameReasons[key], 12, FontStyle.Normal, Vector2.zero, new Vector2(700, 38), TextAnchor.UpperLeft);
-                reason.rectTransform.anchorMin = new Vector2(0, 0); reason.rectTransform.anchorMax = new Vector2(1, 0.5f);
-                reason.rectTransform.offsetMin = new Vector2(78, 5); reason.rectTransform.offsetMax = new Vector2(-12, -2);
-                reason.horizontalOverflow = HorizontalWrapMode.Wrap; reason.verticalOverflow = VerticalWrapMode.Truncate;
-                reason.color = new Color(0.82f, 0.75f, 0.81f);
+                var textBlock = new GameObject("Shame Text Block", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                textBlock.transform.SetParent(row.transform, false);
+                var textLayout = textBlock.GetComponent<LayoutElement>(); textLayout.flexibleWidth = 1; textLayout.minWidth = 220;
+                var vertical = textBlock.GetComponent<VerticalLayoutGroup>();
+                vertical.spacing = 4; vertical.childAlignment = TextAnchor.MiddleLeft; vertical.childControlWidth = true; vertical.childControlHeight = true; vertical.childForceExpandWidth = true; vertical.childForceExpandHeight = false;
+                var titleLine = new GameObject("Name and Archetype", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                titleLine.transform.SetParent(textBlock.transform, false);
+                var titleLayout = titleLine.GetComponent<HorizontalLayoutGroup>(); titleLayout.spacing = 8; titleLayout.childAlignment = TextAnchor.MiddleLeft; titleLayout.childControlWidth = true; titleLayout.childControlHeight = true; titleLayout.childForceExpandWidth = false; titleLayout.childForceExpandHeight = false;
+                titleLine.GetComponent<LayoutElement>().preferredHeight = 24;
+                var nameText = MakeText(titleLine.transform, shameDisplayNames[key], 15, FontStyle.Bold, Vector2.zero, new Vector2(260, 24), TextAnchor.MiddleLeft);
+                nameText.color = new Color(1f, 0.82f, 0.86f); nameText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                var nameElement = nameText.gameObject.AddComponent<LayoutElement>(); nameElement.flexibleWidth = 1; nameElement.minWidth = 80;
+                var badgeText = MakeText(titleLine.transform, icon + " " + badge, 11, FontStyle.Bold, Vector2.zero, new Vector2(112, 22), TextAnchor.MiddleCenter);
+                badgeText.color = badgeColor;
+                var badgeElement = badgeText.gameObject.AddComponent<LayoutElement>(); badgeElement.minWidth = 100; badgeElement.preferredWidth = 112; badgeElement.preferredHeight = 22;
+                var reason = MakeText(textBlock.transform, shameReasons[key], 12, FontStyle.Normal, Vector2.zero, new Vector2(500, 42), TextAnchor.UpperLeft);
+                reason.color = new Color(0.84f, 0.78f, 0.86f); reason.horizontalOverflow = HorizontalWrapMode.Wrap; reason.verticalOverflow = VerticalWrapMode.Overflow;
+                var reasonElement = reason.gameObject.AddComponent<LayoutElement>(); reasonElement.flexibleWidth = 1; reasonElement.minHeight = 34;
+                var countText = MakeText(row.transform, "×" + shameCounts[key], 13, FontStyle.Bold, Vector2.zero, new Vector2(42, 30), TextAnchor.MiddleCenter);
+                countText.color = accent;
+                var countLayout = countText.gameObject.AddComponent<LayoutElement>(); countLayout.minWidth = 42; countLayout.preferredWidth = 42; countLayout.preferredHeight = 30;
+                if (i == 0)
+                {
+                    var daily = MakeText(row.transform, "ЭКСПОНАТ ДНЯ", 9, FontStyle.Bold, Vector2.zero, new Vector2(74, 30), TextAnchor.MiddleCenter);
+                    daily.color = new Color(1f, 0.72f, 0.42f);
+                    var dailyLayout = daily.gameObject.AddComponent<LayoutElement>(); dailyLayout.minWidth = 74; dailyLayout.preferredWidth = 74; dailyLayout.preferredHeight = 30;
+                }
             }
             Canvas.ForceUpdateCanvases();
+        }
+
+        private void GetShameCategoryStyle(string category, out string badge, out string icon, out Color accent, out Color badgeColor)
+        {
+            switch (category)
+            {
+                case "link": badge = "Ссылочник"; icon = "↗"; accent = new Color(1f, 0.62f, 0.38f); badgeColor = new Color(1f, 0.72f, 0.52f); break;
+                case "spam": badge = "Флудер"; icon = "≋"; accent = new Color(0.88f, 0.58f, 1f); badgeColor = new Color(0.88f, 0.68f, 1f); break;
+                case "caps": badge = "Капс-абьюзер"; icon = "‼"; accent = new Color(1f, 0.48f, 0.58f); badgeColor = new Color(1f, 0.66f, 0.72f); break;
+                case "toxic": badge = "Грубиян"; icon = "☁"; accent = new Color(1f, 0.42f, 0.48f); badgeColor = new Color(1f, 0.62f, 0.66f); break;
+                case "copy": badge = "Копипастер"; icon = "▤"; accent = new Color(0.66f, 0.72f, 1f); badgeColor = new Color(0.74f, 0.78f, 1f); break;
+                case "expert": badge = "Диванный эксперт"; icon = "◈"; accent = new Color(0.54f, 0.78f, 1f); badgeColor = new Color(0.66f, 0.82f, 1f); break;
+                case "bot": badge = "Подозрительная активность"; icon = "◎"; accent = new Color(0.68f, 0.72f, 0.78f); badgeColor = new Color(0.76f, 0.80f, 0.86f); break;
+                case "double": badge = "Переобуватель"; icon = "⇄"; accent = new Color(0.76f, 0.72f, 1f); badgeColor = new Color(0.84f, 0.78f, 1f); break;
+                default: badge = "Провокатор"; icon = "⚡"; accent = new Color(1f, 0.58f, 0.66f); badgeColor = new Color(1f, 0.70f, 0.76f); break;
+            }
         }
 
         private void SetLeftTab(int selectedTab)
