@@ -99,6 +99,7 @@ namespace Aura
         private const string ChannelKey = "Aura.Twitch.Channel";
         private const string AuraPhraseKey = "Aura.TriggerPhrase";
         private const string AuraRemovePhraseKey = "Aura.RemoveTriggerPhrase";
+        private const string PersistentDataKey = "Aura.PersistentData.v1";
 
         private static readonly string[] RankAdjectives = { "Чатовый", "Эфирный", "Клипнутый", "Рейдовый", "Подписочный", "Донатный", "Мемный", "Неоновый", "Галактический", "Легендарный" };
         private static readonly string[] RankRealms = { "стрима", "Twitch", "чата", "эфира", "сабпоезда", "рейда", "клип-цеха", "донатной башни", "мемной империи", "онлайн-вселенной" };
@@ -216,6 +217,7 @@ namespace Aura
         private readonly Dictionary<string, string> shameCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<string>> shameEvidence = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         private GameObject shameDossierPanel;
+        private GameObject resetConfirmationPanel;
         private readonly Dictionary<string, string> lastUserMessages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> repeatedUserMessages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private GameObject wordArenaEntryButton;
@@ -287,6 +289,100 @@ namespace Aura
             "Сводка настроения, отношения к ведущему, сарказма, скуки и активности."
         };
 
+
+        [Serializable] private class SavedCounter { public string key; public string value; public int count; }
+        [Serializable] private class SavedShame { public string key; public string name; public string userId; public string category; public string reason; public int count; public List<string> evidence = new List<string>(); }
+        [Serializable] private class AuraPersistentData
+        {
+            public int aura, positiveWins, negativeWins;
+            public int moodPositive, moodNegative, moodSarcasm, moodBoredom, moodHype, moodQuestions, moodCommands, moodGreetings, moodEmotes, moodStreamerPositive, moodStreamerNegative, moodToxicity, moodMessageTotal;
+            public List<SavedCounter> phrases = new List<SavedCounter>();
+            public List<SavedCounter> chatters = new List<SavedCounter>();
+            public List<SavedShame> shame = new List<SavedShame>();
+            public List<string> recentMessages = new List<string>();
+        }
+
+        private void SavePersistentData()
+        {
+            var data = new AuraPersistentData();
+            data.aura = aura; data.positiveWins = positiveWordWins; data.negativeWins = negativeWordWins;
+            data.moodPositive = moodPositive; data.moodNegative = moodNegative; data.moodSarcasm = moodSarcasm; data.moodBoredom = moodBoredom; data.moodHype = moodHype;
+            data.moodQuestions = moodQuestions; data.moodCommands = moodCommands; data.moodGreetings = moodGreetings; data.moodEmotes = moodEmotes;
+            data.moodStreamerPositive = moodStreamerPositive; data.moodStreamerNegative = moodStreamerNegative; data.moodToxicity = moodToxicity; data.moodMessageTotal = moodMessageTotal;
+            foreach (var pair in phraseCounts) data.phrases.Add(new SavedCounter { key = pair.Key, value = phraseDisplay.ContainsKey(pair.Key) ? phraseDisplay[pair.Key] : pair.Key, count = pair.Value });
+            foreach (var pair in chatterCounts) data.chatters.Add(new SavedCounter { key = pair.Key, value = chatterUserIds.ContainsKey(pair.Key) ? chatterUserIds[pair.Key] : "", count = pair.Value });
+            foreach (var pair in shameReasons)
+            {
+                var item = new SavedShame { key = pair.Key, reason = pair.Value, count = shameCounts.ContainsKey(pair.Key) ? shameCounts[pair.Key] : 0 };
+                shameDisplayNames.TryGetValue(pair.Key, out item.name); shameUserIds.TryGetValue(pair.Key, out item.userId); shameCategories.TryGetValue(pair.Key, out item.category);
+                List<string> evidence; if (shameEvidence.TryGetValue(pair.Key, out evidence)) item.evidence.AddRange(evidence);
+                data.shame.Add(item);
+            }
+            data.recentMessages.AddRange(recentChatMessages);
+            PlayerPrefs.SetString(PersistentDataKey, JsonUtility.ToJson(data));
+            SavePersistentData();
+        }
+
+        private void LoadPersistentData()
+        {
+            string json = PlayerPrefs.GetString(PersistentDataKey, "");
+            if (string.IsNullOrEmpty(json)) { aura = PlayerPrefs.GetInt(SaveKey, 0); return; }
+            try
+            {
+                var data = JsonUtility.FromJson<AuraPersistentData>(json);
+                if (data == null) { aura = PlayerPrefs.GetInt(SaveKey, 0); return; }
+                aura = data.aura; positiveWordWins = data.positiveWins; negativeWordWins = data.negativeWins;
+                moodPositive = data.moodPositive; moodNegative = data.moodNegative; moodSarcasm = data.moodSarcasm; moodBoredom = data.moodBoredom; moodHype = data.moodHype;
+                moodQuestions = data.moodQuestions; moodCommands = data.moodCommands; moodGreetings = data.moodGreetings; moodEmotes = data.moodEmotes;
+                moodStreamerPositive = data.moodStreamerPositive; moodStreamerNegative = data.moodStreamerNegative; moodToxicity = data.moodToxicity; moodMessageTotal = data.moodMessageTotal;
+                foreach (var item in data.phrases) { if (item == null || string.IsNullOrEmpty(item.key)) continue; phraseCounts[item.key] = item.count; phraseDisplay[item.key] = item.value; }
+                foreach (var item in data.chatters) { if (item == null || string.IsNullOrEmpty(item.key)) continue; chatterCounts[item.key] = item.count; if (!string.IsNullOrEmpty(item.value)) chatterUserIds[item.key] = item.value; }
+                foreach (var item in data.shame) { if (item == null || string.IsNullOrEmpty(item.key)) continue; shameReasons[item.key] = item.reason; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = item.name; shameUserIds[item.key] = item.userId; shameCategories[item.key] = item.category; shameEvidence[item.key] = item.evidence ?? new List<string>(); }
+                recentChatMessages.Clear(); if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
+            }
+            catch (Exception ex) { Debug.LogWarning("Aura save data could not be loaded: " + ex.Message); aura = PlayerPrefs.GetInt(SaveKey, 0); }
+        }
+
+        private void ClearShameCorner()
+        {
+            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear();
+            lastUserMessages.Clear(); repeatedUserMessages.Clear();
+            SavePersistentData(); RefreshShameCorner();
+            if (shameDossierPanel != null) { Destroy(shameDossierPanel); shameDossierPanel = null; }
+            SetStatus("Угол позора очищен.");
+        }
+
+        private void ShowResetAllConfirmation()
+        {
+            if (resetConfirmationPanel != null) Destroy(resetConfirmationPanel);
+            resetConfirmationPanel = MakePanel(shameCornerPanel.transform, "Confirm Reset", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(480, 210), new Color(0.10f, 0.035f, 0.11f, 1f));
+            MakeText(resetConfirmationPanel.transform, "ОЧИСТИТЬ ВСЕ ДАННЫЕ?", 19, FontStyle.Bold, new Vector2(20, -18), new Vector2(440, 36), TextAnchor.MiddleCenter);
+            MakeText(resetConfirmationPanel.transform, "Аура, статистика, досье и прогресс будут сброшены.\nСсылка на канал и обе чат-фразы останутся. Twitch потребуется подключить заново.", 12, FontStyle.Normal, new Vector2(24, -60), new Vector2(432, 70), TextAnchor.MiddleCenter);
+            MakeButton(resetConfirmationPanel.transform, "ОТМЕНА", new Vector2(36, 24), new Vector2(170, 40), () => { Destroy(resetConfirmationPanel); resetConfirmationPanel = null; });
+            MakeButton(resetConfirmationPanel.transform, "ДА, ОЧИСТИТЬ", new Vector2(252, 24), new Vector2(190, 40), ResetAllData);
+        }
+
+        private void ResetAllData()
+        {
+            string channel = channelInput != null ? channelInput.text : PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl);
+            string positive = auraPhraseInput != null ? auraPhraseInput.text : PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура");
+            string negative = auraRemovePhraseInput != null ? auraRemovePhraseInput.text : PlayerPrefs.GetString(AuraRemovePhraseKey, "-1000 аура");
+            _ = StopChatAsync(false);
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.SetString(ChannelKey, channel); PlayerPrefs.SetString(AuraPhraseKey, positive); PlayerPrefs.SetString(AuraRemovePhraseKey, negative);
+            PlayerPrefs.SetInt(SaveKey, 0); PlayerPrefs.Save();
+            aura = 0; positiveWordWins = 0; negativeWordWins = 0;
+            phraseCounts.Clear(); phraseDisplay.Clear(); chatterCounts.Clear(); chatterUserIds.Clear();
+            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear(); lastUserMessages.Clear(); repeatedUserMessages.Clear();
+            recentChatMessages.Clear(); moodPositive = moodNegative = moodSarcasm = moodBoredom = moodHype = moodQuestions = moodCommands = moodGreetings = moodEmotes = moodStreamerPositive = moodStreamerNegative = moodToxicity = moodMessageTotal = 0;
+            accessToken = ""; twitchLogin = "";
+            if (channelInput != null) channelInput.text = channel;
+            if (resetConfirmationPanel != null) { Destroy(resetConfirmationPanel); resetConfirmationPanel = null; }
+            if (shameDossierPanel != null) { Destroy(shameDossierPanel); shameDossierPanel = null; }
+            RefreshAura(); RefreshWordArena(); RefreshChatStats(); RefreshShameCorner(); RefreshAuraLab();
+            SetStatus("Все данные очищены. Настройки канала и фразы сохранены; войдите в Twitch заново.");
+        }
+
         private void Awake()
         {
             // Keep the Unity player loop alive while another application is focused.
@@ -296,9 +392,9 @@ namespace Aura
             Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Normal;
             Application.targetFrameRate = 30;
 
-            aura = PlayerPrefs.GetInt(SaveKey, 0);
+            LoadPersistentData();
             BuildUi();
-            RefreshAura();
+            RefreshAura(); RefreshChatStats(); RefreshShameCorner(); RefreshWordArena(); RefreshAuraLab();
             accessToken = PlayerPrefs.GetString(AccessTokenKey, "");
             twitchLogin = PlayerPrefs.GetString(LoginKey, "");
             auraPhrase = PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура");
@@ -1053,8 +1149,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void ResetAura()
         {
             aura = 0;
-            PlayerPrefs.SetInt(SaveKey, 0);
-            PlayerPrefs.Save();
+            SavePersistentData();
             RefreshAura();
             SetStatus("Аура сброшена до 0.");
         }
@@ -1197,6 +1292,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }
             RefreshChatStats();
             RefreshAuraLab();
+            SavePersistentData();
         }
 
         private void RefreshChatStats()
@@ -1782,6 +1878,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var heading = MakeText(header.transform, "☠  УГОЛ ПОЗОРА", 25, FontStyle.Bold, new Vector2(22, -8), new Vector2(560, 38), TextAnchor.MiddleLeft);
             heading.color = new Color(1f, 0.66f, 0.72f);
             MakeText(header.transform, "Лёгкие нарушения чата · шуточная доска · не бан-лист", 12, FontStyle.Italic, new Vector2(24, -43), new Vector2(650, 22), TextAnchor.MiddleLeft).color = new Color(0.82f, 0.68f, 0.74f);
+            MakeButton(header.transform, "ОЧИСТИТЬ УГОЛ", new Vector2(610, -14), new Vector2(112, 38), ClearShameCorner);
+            MakeButton(header.transform, "СБРОС ВСЕГО", new Vector2(730, -14), new Vector2(92, 38), ShowResetAllConfirmation);
             MakeButton(header.transform, "×", new Vector2(830, -12), new Vector2(48, 42), ToggleShameCorner);
             var listObject = new GameObject("Shame Scroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
             listObject.transform.SetParent(shameCornerPanel.transform, false);
@@ -1872,6 +1970,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             evidence.Add(DateTime.Now.ToString("HH:mm:ss") + " · " + category + " · " + value);
             if (evidence.Count > 30) evidence.RemoveAt(0);
             RefreshShameCorner();
+            SavePersistentData();
         }
 
         private void RefreshShameCorner()
