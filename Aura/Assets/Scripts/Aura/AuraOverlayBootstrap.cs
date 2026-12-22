@@ -846,18 +846,26 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             frameRect.sizeDelta = new Vector2(72, 72);
             avatarFrame.GetComponent<Image>().color = new Color(0.55f, 0.34f, 0.92f, 1f);
 
-            var avatar = new GameObject("Avatar", typeof(RectTransform), typeof(Image), typeof(Mask));
-            avatar.transform.SetParent(avatarFrame.transform, false);
-            var avatarRect = avatar.GetComponent<RectTransform>();
+            var avatarMask = new GameObject("Circular Mask", typeof(RectTransform), typeof(Image), typeof(Mask));
+            avatarMask.transform.SetParent(avatarFrame.transform, false);
+            var avatarRect = avatarMask.GetComponent<RectTransform>();
             avatarRect.anchorMin = new Vector2(0.5f, 0.5f);
             avatarRect.anchorMax = new Vector2(0.5f, 0.5f);
             avatarRect.pivot = new Vector2(0.5f, 0.5f);
             avatarRect.sizeDelta = new Vector2(66, 66);
-            var avatarImage = avatar.GetComponent<Image>();
-            avatarImage.color = new Color(0.20f, 0.15f, 0.29f, 1f);
+            var maskImage = avatarMask.GetComponent<Image>();
+            maskImage.sprite = CreateCircleMaskSprite();
+            maskImage.color = Color.white;
+            avatarMask.GetComponent<Mask>().showMaskGraphic = false;
+            var portraitObject = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
+            portraitObject.transform.SetParent(avatarMask.transform, false);
+            var portraitRect = portraitObject.GetComponent<RectTransform>();
+            portraitRect.anchorMin = Vector2.zero; portraitRect.anchorMax = Vector2.one;
+            portraitRect.offsetMin = Vector2.zero; portraitRect.offsetMax = Vector2.zero;
+            var avatarImage = portraitObject.GetComponent<Image>();
+            avatarImage.color = Color.white;
             avatarImage.preserveAspect = true;
             avatarImage.sprite = CreateStreamerPlaceholderSprite();
-            avatar.GetComponent<Mask>().showMaskGraphic = true;
 
             var nick = MakeText(root.transform, "#lui_trix", 17, FontStyle.Bold, new Vector2(96, -20), new Vector2(190, 26), TextAnchor.MiddleLeft);
             nick.color = new Color(0.94f, 0.90f, 1f);
@@ -867,6 +875,21 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             streamerAvatarWidget.Initialize(avatarImage, nick, status);
             streamerAvatarWidget.SetChannel(currentChannel);
             streamerAvatarWidget.SetStatus("ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", false);
+        }
+
+        private Sprite CreateCircleMaskSprite()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - 31.5f) / 31.5f, dy = (y - 31.5f) / 31.5f;
+                pixels[y * size + x] = dx * dx + dy * dy <= 0.94f ? Color.white : Color.clear;
+            }
+            texture.SetPixels(pixels); texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private Sprite CreateStreamerPlaceholderSprite()
