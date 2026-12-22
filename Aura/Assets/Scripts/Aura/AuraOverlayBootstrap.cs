@@ -36,6 +36,57 @@ namespace Aura
         }
     }
 
+
+    public sealed class AuraLabWindowDrag : MonoBehaviour, IBeginDragHandler, IDragHandler
+    {
+        public RectTransform target;
+        public Canvas canvas;
+        private Vector2 pointerOffset;
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(target, eventData.position, eventData.pressEventCamera, out pointerOffset);
+        }
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            RectTransform parent = target.parent as RectTransform;
+            Vector2 point;
+            if (parent != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out point))
+            {
+                target.anchoredPosition = point - pointerOffset;
+                target.SetAsLastSibling();
+            }
+        }
+    }
+
+    public sealed class AuraLabWindowResize : MonoBehaviour, IBeginDragHandler, IDragHandler
+    {
+        public RectTransform target;
+        public Canvas canvas;
+        public Vector2 minSize = new Vector2(680, 480);
+        private Vector2 startPointer;
+        private Vector2 startSize;
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            startSize = target.sizeDelta;
+            RectTransform parent = target.parent as RectTransform;
+            if (parent != null) RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out startPointer);
+        }
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (target == null) return;
+            RectTransform parent = target.parent as RectTransform;
+            Vector2 point;
+            if (parent != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out point))
+            {
+                Vector2 delta = point - startPointer;
+                target.sizeDelta = new Vector2(Mathf.Max(minSize.x, startSize.x + delta.x), Mathf.Max(minSize.y, startSize.y - delta.y));
+            }
+        }
+    }
+
     public sealed class AuraOverlayController : MonoBehaviour
     {
         private const string SaveKey = "Aura.Total";
@@ -146,6 +197,13 @@ namespace Aura
         private bool joinRequested;
         private string currentChannel = "lui_trix";
         private GameObject auraLabPanel;
+        private GameObject auraLabBackdrop;
+        private RectTransform auraLabWindowRect;
+        private RectTransform auraLabContentRect;
+        private RectTransform auraLabBodyRect;
+        private bool auraLabMinimized;
+        private Vector2 auraLabExpandedSize = new Vector2(980, 720);
+        private readonly List<Image> auraLabTabImages = new List<Image>();
         private Text auraLabDetailText;
         private Text chatMoodText;
         private readonly List<string> recentChatMessages = new List<string>();
@@ -153,6 +211,39 @@ namespace Aura
         private int moodMessageTotal;
         private int selectedLabPage;
         private static readonly string[] LabTitles = { "Пульс эфира", "Настроение", "Отношение к стримеру", "Сарказм-радар", "Детектор скуки", "Градус хайпа", "Токсичность", "Поддержка чата", "Вопросы зрителей", "Командный центр", "Эмоути-шторм", "Приветствия", "Позитивная волна", "Зона негатива", "Ритм общения", "Голосование чата", "Повторяющиеся темы", "Энергия сообщества", "Сигналы модерации", "Итог эфира" };
+        private static readonly string[] ExtraLabTitles = { "Темп чата", "Вовлечённость", "Настроение по окну", "Тон общения", "Ирония и подколы", "Усталость аудитории", "Реакция на игру", "Реакция на ведущего", "Поддержка новичков", "Доброжелательность", "Конфликтность", "Спам-сигналы", "Скорость диалога", "Вопросы без ответа", "Эмоциональные пики", "Смех и развлечения", "Разочарование", "Похвала контента", "Критика контента", "Активность команд", "Эмоты и мемы", "Возвращение зрителей", "Разговорчивость", "Баланс участников", "Настроение последних сообщений", "Тренд позитива", "Тренд негатива", "Сводка модератора", "Качество выборки", "Как читать настроение" };
+        private static readonly string[] ExtraLabDescriptions = {
+            "Сопоставляет сообщения текущей сессии с последним окном из 120 сообщений.",
+            "Вопросы, команды, эмоты и количество участников дают косвенные сигналы вовлечённости.",
+            "Показывает сигналы в последних 120 сообщениях, если их достаточно для оценки.",
+            "Сравнивает положительные и отрицательные маркеры, не присваивая людям ярлыки.",
+            "Собирает фразы, которые могут указывать на иронию или подкол. Контекст важен.",
+            "Отслеживает слова о скуке, ожидании и желании сменить занятие.",
+            "Словарь реакций на игровой процесс: победы, фейлы и просьбы сменить игру.",
+            "Отдельно считает прямые формулировки поддержки и критики стримера.",
+            "Приветствия и позитивные слова могут указывать на дружелюбную атмосферу.",
+            "Позитивные сигналы и благодарность — приблизительный показатель доброжелательности.",
+            "Грубые слова и повторяющиеся негативные сигналы требуют ручной проверки.",
+            "Команды, частые повторы и короткие однотипные сообщения могут быть сигналом спама.",
+            "Считает сообщения и активных участников за сессию.",
+            "Количество вопросов помогает увидеть, насколько чат пытается взаимодействовать.",
+            "Капс, восклицания и эмоциональные слова считаются возможными всплесками.",
+            "Слова смеха и популярные эмоты показывают игровые реакции аудитории.",
+            "Негативные маркеры могут означать разочарование, но не всегда направлены на стримера.",
+            "Сигналы похвалы и поддержки в сообщениях чата.",
+            "Сигналы критики контента и просьбы изменить происходящее.",
+            "Показывает, как часто зрители используют команды Twitch.",
+            "Популярные названия эмотов и emoji в сообщениях.",
+            "Считает приветствия и слова о возвращении в чат.",
+            "Среднее число сообщений на участника — грубая оценка распределения активности.",
+            "Сравнивает общее число участников с объёмом сообщений.",
+            "Короткое окно последних сообщений помогает увидеть текущую динамику.",
+            "Сравнивает число позитивных и негативных маркеров.",
+            "Сравнивает негативные и позитивные маркеры, не делая выводов о мотивах.",
+            "Сводит грубость, команды и сарказм в список сигналов для модератора.",
+            "Маленькая выборка и сарказм могут заметно искажать результат.",
+            "Как интерпретировать сигналы, что замечено в чате и чего алгоритм не знает."
+        };
         private static readonly string[] LabDescriptions = {
             "Скорость и плотность общения: объём сообщений и активность чата.",
             "Общий эмоциональный фон по словарным сигналам; ирония учитывается отдельно.",
@@ -286,7 +377,11 @@ namespace Aura
             topPhrasesTabImage = panel.transform.Find("ТОП ФРАЗ").GetComponent<Image>();
             topChattersTabImage = panel.transform.Find("ТОП ЧАТТЕРЫ").GetComponent<Image>();
             MakeButton(panel.transform, "✦ AURA LAB · 20", new Vector2(382, -14), new Vector2(160, 34), ToggleAuraLab);
-            chatMoodText = MakeText(panel.transform, "НАСТРОЕНИЕ ЧАТА · ожидаем сообщения…", 11, FontStyle.Bold, new Vector2(16, -612), new Vector2(528, 26), TextAnchor.MiddleCenter);
+            chatMoodText = MakeText(canvasObject.transform, "НАСТРОЕНИЕ ЧАТА · ожидаем сообщения…", 12, FontStyle.Bold, new Vector2(0, 18), new Vector2(1000, 34), TextAnchor.MiddleCenter);
+            chatMoodText.rectTransform.anchorMin = new Vector2(0.5f, 0);
+            chatMoodText.rectTransform.anchorMax = new Vector2(0.5f, 0);
+            chatMoodText.rectTransform.pivot = new Vector2(0.5f, 0);
+            chatMoodText.rectTransform.anchoredPosition = new Vector2(0, 18);
             chatMoodText.color = new Color(0.76f, 0.68f, 1f);
             BuildAuraLab(canvasObject.transform);
 
@@ -500,7 +595,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             return input;
         }
 
-        private void MakeButton(Transform parent, string label, Vector2 position, Vector2 dimensions, Action callback)
+        private GameObject MakeButton(Transform parent, string label, Vector2 position, Vector2 dimensions, Action callback)
         {
             var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
@@ -512,6 +607,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var text = MakeText(go.transform, label, 15, FontStyle.Bold, Vector2.zero, dimensions, TextAnchor.MiddleCenter);
             text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = Vector2.zero; text.rectTransform.offsetMax = Vector2.zero;
+            return go;
         }
 
         private async void StartChat()
@@ -1271,24 +1367,46 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             string streamer = moodStreamerPositive + moodStreamerNegative == 0 ? "отношение к стримеру неясно" :
                 moodStreamerPositive > moodStreamerNegative ? "стримера поддерживают" :
                 moodStreamerNegative > moodStreamerPositive ? "есть критика стримера" : "отношение неоднозначное";
-            chatMoodText.text = "НАСТРОЕНИЕ: " + mood + "  ·  " + streamer + "  ·  сарказм " + moodSarcasm + "  ·  скука " + moodBoredom;
+            chatMoodText.text = "✦ НАСТРОЕНИЕ АУДИТОРИИ: " + mood + "  ·  " + streamer + "  ·  ИРОНИЯ " + moodSarcasm + "  ·  СКУКА " + moodBoredom;
             chatMoodText.color = mood == "ДОБРОЖЕЛАТЕЛЬНО" ? new Color(0.35f, 0.9f, 0.65f) :
                 mood == "НАПРЯЖЁННО" ? new Color(1f, 0.42f, 0.48f) : new Color(0.82f, 0.72f, 1f);
         }
 
         private void BuildAuraLab(Transform parent)
         {
-            auraLabPanel = MakePanel(parent, "Aura Lab · 20 sections", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 690), new Color(0.035f, 0.028f, 0.075f, 0.99f));
-            auraLabPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
-            MakeText(auraLabPanel.transform, "✦ AURA LAB  /  20 СИСТЕМ АНАЛИЗА ✦", 22, FontStyle.Bold, new Vector2(24, -16), new Vector2(690, 42), TextAnchor.MiddleCenter).color = new Color(0.78f, 0.63f, 1f);
-            MakeButton(auraLabPanel.transform, "ЗАКРЫТЬ", new Vector2(750, -62), new Vector2(112, 30), ToggleAuraLab);
-            MakeText(auraLabPanel.transform, "ВЫБЕРИ МОДУЛЬ", 11, FontStyle.Bold, new Vector2(24, -64), new Vector2(200, 24), TextAnchor.MiddleLeft).color = new Color(0.62f, 0.52f, 0.84f);
+            auraLabBackdrop = MakePanel(parent, "Aura Lab Backdrop", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.008f, 0.004f, 0.02f, 0.78f));
+            var backdropRect = auraLabBackdrop.GetComponent<RectTransform>();
+            backdropRect.offsetMin = Vector2.zero; backdropRect.offsetMax = Vector2.zero;
+            auraLabBackdrop.SetActive(false);
+
+            auraLabPanel = MakePanel(parent, "Aura Lab Window", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, auraLabExpandedSize, new Color(0.035f, 0.028f, 0.075f, 1f));
+            auraLabWindowRect = auraLabPanel.GetComponent<RectTransform>();
+            auraLabWindowRect.pivot = new Vector2(0.5f, 0.5f);
+            var border = auraLabPanel.GetComponent<Image>();
+            border.color = new Color(0.10f, 0.065f, 0.17f, 1f);
+
+            var header = MakePanel(auraLabPanel.transform, "Aura Lab Header", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 62), new Color(0.12f, 0.075f, 0.22f, 1f));
+            var headerRect = header.GetComponent<RectTransform>();
+            headerRect.anchorMin = new Vector2(0, 1); headerRect.anchorMax = new Vector2(1, 1); headerRect.pivot = new Vector2(0, 1);
+            headerRect.anchoredPosition = Vector2.zero; headerRect.sizeDelta = new Vector2(0, 62);
+            var heading = MakeText(header.transform, "✦  AURA LAB  /  50 ИНСТРУМЕНТОВ", 21, FontStyle.Bold, new Vector2(20, -8), new Vector2(600, 42), TextAnchor.MiddleLeft);
+            heading.color = new Color(0.86f, 0.73f, 1f);
+            MakeButton(header.transform, "—", new Vector2(850, -13), new Vector2(42, 34), () => SetAuraLabMinimized(!auraLabMinimized));
+            MakeButton(header.transform, "×", new Vector2(900, -13), new Vector2(42, 34), ToggleAuraLab);
+            var drag = auraLabPanel.AddComponent<AuraLabWindowDrag>();
+            drag.target = auraLabWindowRect;
+            drag.canvas = canvas;
+
+            auraLabBodyRect = MakePanel(auraLabPanel.transform, "Aura Lab Content", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -72), new Vector2(0, 630), new Color(0, 0, 0, 0)).GetComponent<RectTransform>();
+            auraLabBodyRect.anchorMin = Vector2.zero; auraLabBodyRect.anchorMax = Vector2.one;
+            auraLabBodyRect.pivot = new Vector2(0.5f, 0.5f); auraLabBodyRect.offsetMin = new Vector2(12, 12); auraLabBodyRect.offsetMax = new Vector2(-12, -72);
+
             var navObject = new GameObject("Lab Navigation", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
-            navObject.transform.SetParent(auraLabPanel.transform, false);
+            navObject.transform.SetParent(auraLabBodyRect, false);
             var navRect = navObject.GetComponent<RectTransform>();
-            navRect.anchorMin = new Vector2(0, 1); navRect.anchorMax = new Vector2(0, 1); navRect.pivot = new Vector2(0, 1);
-            navRect.anchoredPosition = new Vector2(24, -96); navRect.sizeDelta = new Vector2(300, 560);
-            navObject.GetComponent<Image>().color = new Color(0.07f, 0.055f, 0.12f, 1f);
+            navRect.anchorMin = new Vector2(0, 0); navRect.anchorMax = new Vector2(0, 1); navRect.pivot = new Vector2(0, 1);
+            navRect.anchoredPosition = new Vector2(18, -8); navRect.sizeDelta = new Vector2(310, -16);
+            navObject.GetComponent<Image>().color = new Color(0.055f, 0.04f, 0.095f, 1f);
             navObject.GetComponent<Mask>().showMaskGraphic = false;
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
             viewport.transform.SetParent(navObject.transform, false);
@@ -1296,50 +1414,102 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             viewportRect.anchorMin = Vector2.zero; viewportRect.anchorMax = Vector2.one; viewportRect.offsetMin = Vector2.zero; viewportRect.offsetMax = Vector2.zero;
             var contentObject = new GameObject("Lab Modules", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             contentObject.transform.SetParent(viewport.transform, false);
-            var contentRect = contentObject.GetComponent<RectTransform>();
-            contentRect.anchorMin = new Vector2(0, 1); contentRect.anchorMax = new Vector2(1, 1); contentRect.pivot = new Vector2(0.5f, 1);
-            contentRect.anchoredPosition = Vector2.zero; contentRect.sizeDelta = Vector2.zero;
+            auraLabContentRect = contentObject.GetComponent<RectTransform>();
+            auraLabContentRect.anchorMin = new Vector2(0, 1); auraLabContentRect.anchorMax = new Vector2(1, 1); auraLabContentRect.pivot = new Vector2(0.5f, 1);
+            auraLabContentRect.anchoredPosition = Vector2.zero; auraLabContentRect.sizeDelta = Vector2.zero;
             var layout = contentObject.GetComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(8, 8, 8, 8); layout.spacing = 5; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
             contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var scroll = navObject.GetComponent<ScrollRect>();
-            scroll.viewport = viewportRect; scroll.content = contentRect; scroll.horizontal = false; scroll.vertical = true;
-            for (int i = 0; i < LabTitles.Length; i++)
+            scroll.viewport = viewportRect; scroll.content = auraLabContentRect; scroll.horizontal = false; scroll.vertical = true;
+            for (int i = 0; i < 50; i++)
             {
                 int index = i;
-                string buttonLabel = (i + 1).ToString("00") + "  ·  " + LabTitles[i];
-                MakeButton(contentRect, buttonLabel, Vector2.zero, new Vector2(270, 38), () => SelectLabPage(index));
-                var buttonLayout = contentRect.GetChild(contentRect.childCount - 1).gameObject.AddComponent<LayoutElement>();
-                buttonLayout.minHeight = 38; buttonLayout.preferredHeight = 38;
+                string itemTitle = i < 20 ? LabTitles[i] : ExtraLabTitles[i - 20];
+                MakeButton(auraLabContentRect, (i + 1).ToString("00") + "   " + itemTitle, Vector2.zero, new Vector2(290, 40), () => SelectLabPage(index));
+                var item = auraLabContentRect.GetChild(auraLabContentRect.childCount - 1).gameObject;
+                var itemImage = item.GetComponent<Image>();
+                auraLabTabImages.Add(itemImage);
+                var itemLayout = item.AddComponent<LayoutElement>();
+                itemLayout.minHeight = 40; itemLayout.preferredHeight = 40;
+                var label = item.GetComponentInChildren<Text>();
+                if (label != null) { label.fontSize = 13; label.alignment = TextAnchor.MiddleLeft; label.rectTransform.offsetMin = new Vector2(12, 0); label.rectTransform.offsetMax = new Vector2(-8, 0); }
             }
-            var detailCard = MakePanel(auraLabPanel.transform, "Lab Detail Card", new Vector2(0, 1), new Vector2(0, 1), new Vector2(344, -96), new Vector2(532, 560), new Color(0.065f, 0.05f, 0.12f, 1f));
-            auraLabDetailText = MakeText(detailCard.transform, "", 16, FontStyle.Normal, new Vector2(22, -22), new Vector2(488, 510), TextAnchor.UpperLeft);
+
+            var detailCard = MakePanel(auraLabBodyRect, "Lab Detail Card", new Vector2(0, 0), new Vector2(1, 1), new Vector2(344, -8), new Vector2(-362, -16), new Color(0.065f, 0.05f, 0.12f, 1f));
+            var detailRect = detailCard.GetComponent<RectTransform>();
+            detailRect.anchorMin = new Vector2(0, 0); detailRect.anchorMax = new Vector2(1, 1); detailRect.pivot = new Vector2(0, 1);
+            detailRect.anchoredPosition = new Vector2(344, -8); detailRect.sizeDelta = new Vector2(-362, -16);
+            MakeText(detailCard.transform, "АНАЛИТИКА  /  LIVE", 11, FontStyle.Bold, new Vector2(18, -12), new Vector2(500, 24), TextAnchor.MiddleLeft).color = new Color(0.64f, 0.52f, 0.88f);
+            auraLabDetailText = MakeText(detailCard.transform, "", 16, FontStyle.Normal, new Vector2(18, -48), new Vector2(500, 520), TextAnchor.UpperLeft);
             auraLabDetailText.horizontalOverflow = HorizontalWrapMode.Wrap;
             auraLabDetailText.verticalOverflow = VerticalWrapMode.Truncate;
             auraLabDetailText.resizeTextForBestFit = true;
             auraLabDetailText.resizeTextMinSize = 12; auraLabDetailText.resizeTextMaxSize = 16;
+
+            var resizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
+            var resizeRect = resizeHandle.GetComponent<RectTransform>();
+            resizeRect.anchorMin = new Vector2(1, 0); resizeRect.anchorMax = new Vector2(1, 0); resizeRect.pivot = new Vector2(1, 0);
+            resizeRect.anchoredPosition = new Vector2(-12, 12);
+            var resize = resizeHandle.AddComponent<AuraLabWindowResize>();
+            resize.target = auraLabWindowRect;
+            resize.canvas = canvas;
+            resize.minSize = new Vector2(680, 480);
             auraLabPanel.SetActive(false);
+            auraLabBackdrop.SetActive(false);
             SelectLabPage(0);
         }
 
         private void ToggleAuraLab()
         {
-            if (auraLabPanel != null) auraLabPanel.SetActive(!auraLabPanel.activeSelf);
-            if (auraLabPanel != null && auraLabPanel.activeSelf) RefreshAuraLab();
+            if (auraLabPanel == null) return;
+            bool show = !auraLabPanel.activeSelf;
+            auraLabBackdrop.SetActive(show);
+            auraLabPanel.SetActive(show);
+            if (show)
+            {
+                auraLabBackdrop.transform.SetAsLastSibling();
+                auraLabPanel.transform.SetAsLastSibling();
+                RefreshAuraLab();
+            }
+        }
+
+        private void SetAuraLabMinimized(bool minimized)
+        {
+            auraLabMinimized = minimized;
+            if (auraLabBodyRect != null) auraLabBodyRect.gameObject.SetActive(!minimized);
+            if (auraLabWindowRect != null)
+            {
+                auraLabWindowRect.sizeDelta = minimized ? new Vector2(auraLabExpandedSize.x, 62) : auraLabExpandedSize;
+            }
+        }
+
+        private void ApplyAuraLabTabStyle()
+        {
+            for (int i = 0; i < auraLabTabImages.Count; i++)
+            {
+                bool active = i == selectedLabPage;
+                auraLabTabImages[i].color = active ? new Color(0.42f, 0.25f, 0.72f, 1f) :
+                    (i % 2 == 0 ? new Color(0.105f, 0.08f, 0.17f, 1f) : new Color(0.13f, 0.095f, 0.2f, 1f));
+                var label = auraLabTabImages[i].GetComponentInChildren<Text>();
+                if (label != null) label.color = active ? Color.white : new Color(0.82f, 0.78f, 0.9f);
+            }
         }
 
         private void SelectLabPage(int index)
         {
-            selectedLabPage = Mathf.Clamp(index, 0, LabTitles.Length - 1);
+            selectedLabPage = Mathf.Clamp(index, 0, 49);
+            ApplyAuraLabTabStyle();
             RefreshAuraLab();
         }
 
         private void RefreshAuraLab()
         {
             if (auraLabDetailText == null) return;
-            string title = LabTitles[selectedLabPage];
+            string title = selectedLabPage < 20 ? LabTitles[selectedLabPage] : ExtraLabTitles[selectedLabPage - 20];
             string mood = moodPositive + moodNegative < 3 ? "Недостаточно данных" : moodPositive > moodNegative ? "Позитивный перевес" : moodNegative > moodPositive ? "Негативный перевес" : "Баланс реакций";
             string streamer = moodStreamerPositive + moodStreamerNegative == 0 ? "Пока нет явных сигналов" : moodStreamerPositive > moodStreamerNegative ? "Поддержка преобладает" : moodStreamerNegative > moodStreamerPositive ? "Критика преобладает" : "Поровну";
+            string description = selectedLabPage < 20 ? LabDescriptions[selectedLabPage] : ExtraLabDescriptions[selectedLabPage - 20];
             string detail = "";
             switch (selectedLabPage)
             {
@@ -1362,9 +1532,48 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 case 16: detail = "Уникальных полных фраз: " + phraseCounts.Count + "\nСмотри «ТОП ФРАЗ», чтобы увидеть повторяющиеся сообщения."; break;
                 case 17: detail = "Участников: " + chatterCounts.Count + "\nСообщений: " + moodMessageTotal + "\nСреднее на участника: " + (chatterCounts.Count == 0 ? 0 : moodMessageTotal / chatterCounts.Count); break;
                 case 18: detail = "Грубость: " + moodToxicity + "\nКоманды: " + moodCommands + "\nСарказм: " + moodSarcasm + "\nТолько сигналы для ручной проверки."; break;
-                default: detail = "НАСТРОЕНИЕ: " + mood + "\nОТНОШЕНИЕ К СТРИМЕРУ: " + streamer + "\nСАРКАЗМ: " + moodSarcasm + "\nСКУКА: " + moodBoredom + "\nХАЙП: " + moodHype + "\nТОКСИЧНЫЕ МАРКЕРЫ: " + moodToxicity + "\n\nСистема анализирует слова и простые паттерны, не читает мысли и может ошибаться."; break;
+                case 19: detail = "НАСТРОЕНИЕ: " + mood + "\nОТНОШЕНИЕ К СТРИМЕРУ: " + streamer + "\nСАРКАЗМ: " + moodSarcasm + "\nСКУКА: " + moodBoredom + "\nХАЙП: " + moodHype + "\nТОКСИЧНЫЕ МАРКЕРЫ: " + moodToxicity; break;
+                case 49:
+                    detail = "СЕЙЧАС ЗАМЕЧЕНО\nНастроение: " + mood + "\nОтношение к ведущему: " + streamer +
+                        "\nПозитивные сигналы: " + moodPositive + "\nНегативные сигналы: " + moodNegative +
+                        "\nВозможный сарказм: " + moodSarcasm + "\nМаркеры скуки: " + moodBoredom +
+                        "\nХайп: " + moodHype + "\nГрубые формулировки: " + moodToxicity +
+                        "\nАктивных участников: " + chatterCounts.Count + "\nСообщений за сессию: " + moodMessageTotal +
+                        "\n\nКАК ЭТО ЧИТАТЬ\nЭто оценка текста, а не мыслей зрителей. Похвала может быть ироничной, критика может быть конструктивной, а короткая фраза без контекста неоднозначна. Чем больше сообщений в выборке, тем полезнее ориентир. Не используй эти цифры как автоматическое основание для бана или тайм-аута."; break;
+                default:
+                    int extraIndex = selectedLabPage - 20;
+                    if (selectedLabPage == 20) detail = "Сообщений за сессию: " + moodMessageTotal + "\nПоследнее окно: " + recentChatMessages.Count + "\nУчастников: " + chatterCounts.Count;
+                    else if (selectedLabPage == 21) detail = "Вопросы: " + moodQuestions + "\nКоманды: " + moodCommands + "\nЭмоути-реакции: " + moodEmotes + "\nУчастники: " + chatterCounts.Count;
+                    else if (selectedLabPage == 22) detail = "Позитив: " + moodPositive + "\nНегатив: " + moodNegative + "\nСарказм: " + moodSarcasm + "\nПоследнее окно: " + recentChatMessages.Count;
+                    else if (selectedLabPage == 23) detail = "Позитивные сигналы: " + moodPositive + "\nНегативные сигналы: " + moodNegative + "\nГрубые формулировки: " + moodToxicity;
+                    else if (selectedLabPage == 24) detail = "Сарказм: " + moodSarcasm + "\nНасмешка может быть дружеской или враждебной — алгоритм не различает это надёжно.";
+                    else if (selectedLabPage == 25) detail = "Маркеры скуки: " + moodBoredom + "\nВопросы: " + moodQuestions + "\nСмена активности в сообщениях может быть просьбой, а не признаком скуки.";
+                    else if (selectedLabPage == 26) detail = "Хайп: " + moodHype + "\nПозитив: " + moodPositive + "\nНегатив: " + moodNegative;
+                    else if (selectedLabPage == 27) detail = "Поддержка: " + moodStreamerPositive + "\nКритика: " + moodStreamerNegative + "\nОтношение: " + streamer;
+                    else if (selectedLabPage == 28) detail = "Приветствия: " + moodGreetings + "\nУчастников: " + chatterCounts.Count;
+                    else if (selectedLabPage == 29) detail = "Позитивные сигналы: " + moodPositive + "\nПозитивная доля: " + (moodPositive + moodNegative == 0 ? 0 : moodPositive * 100 / (moodPositive + moodNegative)) + "%";
+                    else if (selectedLabPage == 30) detail = "Грубые сигналы: " + moodToxicity + "\nНегативные сигналы: " + moodNegative + "\nСарказм: " + moodSarcasm;
+                    else if (selectedLabPage == 31) detail = "Команд: " + moodCommands + "\nСообщений: " + moodMessageTotal + "\nКоманды не обязательно являются спамом.";
+                    else if (selectedLabPage == 32) detail = "Сообщений: " + moodMessageTotal + "\nПоследних в окне: " + recentChatMessages.Count;
+                    else if (selectedLabPage == 33) detail = "Вопросов: " + moodQuestions + "\nОтветы автоматически не связываются с вопросами.";
+                    else if (selectedLabPage == 34) detail = "Хайп: " + moodHype + "\nЭмоты: " + moodEmotes;
+                    else if (selectedLabPage == 35) detail = "Эмоути-маркеры: " + moodEmotes + "\nПриветствия: " + moodGreetings;
+                    else if (selectedLabPage == 36) detail = "Негатив: " + moodNegative + "\nКритика ведущего: " + moodStreamerNegative;
+                    else if (selectedLabPage == 37) detail = "Поддержка ведущего: " + moodStreamerPositive + "\nПозитив: " + moodPositive;
+                    else if (selectedLabPage == 38) detail = "Критика ведущего: " + moodStreamerNegative + "\nНегатив: " + moodNegative;
+                    else if (selectedLabPage == 39) detail = "Команд: " + moodCommands + "\nВопросов: " + moodQuestions;
+                    else if (selectedLabPage == 40) detail = "Эмоты: " + moodEmotes + "\nПовторяющиеся фразы: " + phraseCounts.Count;
+                    else if (selectedLabPage == 41) detail = "Приветствия: " + moodGreetings + "\nАктивных участников: " + chatterCounts.Count;
+                    else if (selectedLabPage == 42) detail = "Сообщений: " + moodMessageTotal + "\nСреднее на участника: " + (chatterCounts.Count == 0 ? 0 : moodMessageTotal / chatterCounts.Count);
+                    else if (selectedLabPage == 43) detail = "Участников: " + chatterCounts.Count + "\nСообщений: " + moodMessageTotal + "\nТоп чаттеры — в отдельной вкладке.";
+                    else if (selectedLabPage == 44) detail = "Последних сообщений: " + recentChatMessages.Count + "\nПоследний текст: " + (recentChatMessages.Count == 0 ? "пока пусто" : recentChatMessages[recentChatMessages.Count - 1]);
+                    else if (selectedLabPage == 45) detail = "Позитив: " + moodPositive + "\nНегатив: " + moodNegative + "\nБаланс: " + (moodPositive - moodNegative);
+                    else if (selectedLabPage == 46) detail = "Негатив: " + moodNegative + "\nПозитив: " + moodPositive + "\nБаланс: " + (moodNegative - moodPositive);
+                    else if (selectedLabPage == 47) detail = "Грубые формулировки: " + moodToxicity + "\nКоманды: " + moodCommands + "\nСарказм: " + moodSarcasm + "\nПроверь контекст вручную.";
+                    else detail = "Сообщений: " + moodMessageTotal + "\nАктивных участников: " + chatterCounts.Count + "\nПри малой выборке оценка нестабильна.";
+                    break;
             }
-            auraLabDetailText.text = "✦  " + title.ToUpperInvariant() + "  ✦\n\n" + LabDescriptions[selectedLabPage] + "\n\n" + detail + "\n\nДанные собираются в текущей сессии и сбрасываются при перезапуске.";
+            auraLabDetailText.text = "✦  " + title.ToUpperInvariant() + "  ✦\n\n" + description + "\n\n" + detail + "\n\nДанные текущей сессии · сбрасываются при перезапуске.";
         }
 
         private void SetLeftTab(int selectedTab)
