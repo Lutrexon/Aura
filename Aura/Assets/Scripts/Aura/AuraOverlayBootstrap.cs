@@ -1424,18 +1424,52 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             scroll.viewport = viewportRect; scroll.content = auraLabContentRect; scroll.horizontal = false; scroll.vertical = true;
             scroll.scrollSensitivity = 85f;
             scroll.decelerationRate = 0.12f;
+            string[] labIcons = {
+                "◉", "☺", "♥", "☯", "☾", "⚡", "⚠", "♡", "?", "⌘",
+                "✦", "☀", "✚", "◆", "◷", "◉", "▤", "♧", "⚑", "★",
+                "◴", "◎", "◌", "◈", "〝", "☕", "🎮", "🎙", "✋", "✿",
+                "⚔", "⟳", "↔", "?", "✹", "♫", "☹", "✧", "✎", "⌨",
+                "♜", "↩", "☷", "⚖", "💬", "↗", "↘", "🛡", "◉", "ⓘ"
+            };
+            string[] sectionNames = {
+                "✦  ОБЗОР И НАСТРОЕНИЕ",
+                "♡  ЭМОЦИИ И РЕАКЦИИ",
+                "◈  АКТИВНОСТЬ СООБЩЕСТВА",
+                "⚡  ПОВЕДЕНИЕ И ВОВЛЕЧЁННОСТЬ",
+                "⌁  ТРЕНДЫ И МОДЕРАЦИЯ",
+                "ⓘ  СПРАВКА"
+            };
             for (int i = 0; i < 50; i++)
             {
                 int index = i;
+                if (i == 0 || i == 4 || i == 10 || i == 20 || i == 40 || i == 49)
+                {
+                    int sectionIndex = i == 0 ? 0 : i == 4 ? 1 : i == 10 ? 2 : i == 20 ? 3 : i == 40 ? 4 : 5;
+                    var section = MakePanel(auraLabContentRect, "Lab Section " + sectionIndex, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(290, 30),
+                        new Color(0.20f, 0.12f, 0.32f, 1f));
+                    var sectionLayout = section.AddComponent<LayoutElement>();
+                    sectionLayout.minHeight = 30; sectionLayout.preferredHeight = 30;
+                    var sectionLabel = MakeText(section.transform, sectionNames[sectionIndex], 11, FontStyle.Bold,
+                        new Vector2(10, -2), new Vector2(270, 26), TextAnchor.MiddleLeft);
+                    sectionLabel.color = new Color(0.82f, 0.69f, 1f);
+                }
+
                 string itemTitle = i < 20 ? LabTitles[i] : ExtraLabTitles[i - 20];
-                MakeButton(auraLabContentRect, (i + 1).ToString("00") + "   " + itemTitle, Vector2.zero, new Vector2(290, 40), () => SelectLabPage(index));
+                MakeButton(auraLabContentRect, labIcons[i] + "   " + (i + 1).ToString("00") + "   " + itemTitle,
+                    Vector2.zero, new Vector2(290, 42), () => SelectLabPage(index));
                 var item = auraLabContentRect.GetChild(auraLabContentRect.childCount - 1).gameObject;
                 var itemImage = item.GetComponent<Image>();
                 auraLabTabImages.Add(itemImage);
                 var itemLayout = item.AddComponent<LayoutElement>();
-                itemLayout.minHeight = 40; itemLayout.preferredHeight = 40;
+                itemLayout.minHeight = 42; itemLayout.preferredHeight = 42;
                 var label = item.GetComponentInChildren<Text>();
-                if (label != null) { label.fontSize = 13; label.alignment = TextAnchor.MiddleLeft; label.rectTransform.offsetMin = new Vector2(12, 0); label.rectTransform.offsetMax = new Vector2(-8, 0); }
+                if (label != null)
+                {
+                    label.fontSize = 13;
+                    label.alignment = TextAnchor.MiddleLeft;
+                    label.rectTransform.offsetMin = new Vector2(12, 0);
+                    label.rectTransform.offsetMax = new Vector2(-8, 0);
+                }
             }
 
             var detailCard = MakePanel(auraLabBodyRect, "Lab Detail Card", new Vector2(0, 0), new Vector2(1, 1), new Vector2(344, -8), new Vector2(-362, -16), new Color(0.065f, 0.05f, 0.12f, 1f));
