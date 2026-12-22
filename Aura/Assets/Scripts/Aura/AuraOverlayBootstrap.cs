@@ -338,7 +338,19 @@ namespace Aura
                 moodStreamerPositive = data.moodStreamerPositive; moodStreamerNegative = data.moodStreamerNegative; moodToxicity = data.moodToxicity; moodMessageTotal = data.moodMessageTotal;
                 if (data.phrases != null) foreach (var item in data.phrases) { if (item == null || string.IsNullOrEmpty(item.key)) continue; phraseCounts[item.key] = item.count; phraseDisplay[item.key] = item.value ?? item.key; }
                 if (data.chatters != null) foreach (var item in data.chatters) { if (item == null || string.IsNullOrEmpty(item.key)) continue; chatterCounts[item.key] = item.count; if (!string.IsNullOrEmpty(item.value)) chatterUserIds[item.key] = item.value; }
-                if (data.shame != null) foreach (var item in data.shame) { if (item == null || string.IsNullOrEmpty(item.key)) continue; shameReasons[item.key] = item.reason ?? "Нет описания"; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = item.name ?? item.key; shameUserIds[item.key] = item.userId ?? ""; shameCategories[item.key] = item.category ?? ""; shameEvidence[item.key] = item.evidence ?? new List<string>(); }
+                bool removedBotDossiers = false;
+                if (data.shame != null) foreach (var item in data.shame)
+                {
+                    if (item == null || string.IsNullOrEmpty(item.key)) continue;
+                    string savedName = item.name ?? item.key;
+                    if (savedName.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0 || item.key.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        removedBotDossiers = true;
+                        continue;
+                    }
+                    shameReasons[item.key] = item.reason ?? "Нет описания"; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = savedName; shameUserIds[item.key] = item.userId ?? ""; shameCategories[item.key] = item.category ?? ""; shameEvidence[item.key] = item.evidence ?? new List<string>();
+                }
+                if (removedBotDossiers) SavePersistentData();
                 recentChatMessages.Clear(); if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
             }
             catch (Exception ex) { Debug.LogWarning("Aura save data could not be loaded: " + ex.Message); aura = PlayerPrefs.GetInt(SaveKey, 0); }
