@@ -1951,7 +1951,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 "merde", "putain", "connard", "scheiss", "arsch", "fotze", "hurensohn",
                 "stronzo", "cazzo", "merda", "kanker", "tering"
             };
-            string compact = System.Text.RegularExpressions.Regex.Replace(lower, @"[^\\p{L}\\p{N}]", "");
+            string compact = System.Text.RegularExpressions.Regex.Replace(lower, @"[^\p{L}\p{N}]", "");
             for (int i = 0; i < roots.Length; i++)
             {
                 if (compact.Contains(roots[i])) return true;
