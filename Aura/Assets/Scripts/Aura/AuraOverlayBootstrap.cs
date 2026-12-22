@@ -233,19 +233,31 @@ namespace Aura
             text.rectTransform.offsetMin = Vector2.zero; text.rectTransform.offsetMax = Vector2.zero;
         }
 
-        private void StartChat()
+        private async void StartChat()
         {
-            if (cancellation != null) return;
-            if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(twitchLogin)) { SetStatus("Сначала нажми «Войти через Twitch»."); return; }
+            if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(twitchLogin))
+            {
+                SetStatus("Сначала нажми «Войти через Twitch».");
+                return;
+            }
+
             if (!TryGetChannel(channelInput != null ? channelInput.text : DefaultChannelUrl, out currentChannel))
             {
                 SetStatus("Не удалось определить канал. Вставь Twitch URL или имя канала.");
                 return;
             }
-            PlayerPrefs.SetString(ChannelKey, channelInput != null ? channelInput.text : DefaultChannelUrl);
-            PlayerPrefs.Save();
+
+            // Save the exact input, so the last selected channel is restored on next launch.
+            PlayerPrefs.SetString(ChannelKey, channelInput != null ? channelInput.text.Trim() : DefaultChannelUrl);
             auraPhrase = auraPhraseInput != null ? auraPhraseInput.text.Trim() : auraPhrase;
             if (string.IsNullOrEmpty(auraPhrase)) auraPhrase = "+1000 аура";
+            PlayerPrefs.SetString(AuraPhraseKey, auraPhrase);
+            PlayerPrefs.Save();
+
+            // Finish the previous receive loop before starting another socket.
+            if (cancellation != null)
+                await StopChatAsync(false);
+
             cancellation = new CancellationTokenSource();
             isConnecting = true;
             joinRequested = false;
@@ -507,14 +519,15 @@ namespace Aura
             var avatarObject = new GameObject("Avatar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             avatarObject.transform.SetParent(row.transform, false);
             var avatarLayout = avatarObject.GetComponent<LayoutElement>(); avatarLayout.minWidth = 34; avatarLayout.minHeight = 34; avatarLayout.preferredWidth = 34; avatarLayout.preferredHeight = 34;
-            avatarObject.GetComponent<Image>().color = new Color(0.22f, 0.22f, 0.28f, 1f);
-            if (!string.IsNullOrEmpty(userId) && avatarCache.ContainsKey(userId)) avatarObject.GetComponent<Image>().sprite = avatarCache[userId];
+            avatarObject.GetComponent<Image>().color = Color.white;
+            if (!string.IsNullOrEmpty(userId) && avatarCache.ContainsKey(userId))
+                avatarObject.GetComponent<Image>().sprite = avatarCache[userId];
             var textObject = new GameObject("Message", typeof(RectTransform), typeof(Text), typeof(LayoutElement));
             textObject.transform.SetParent(row.transform, false);
             var messageText = textObject.GetComponent<Text>();
             messageText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); messageText.fontSize = 14; messageText.supportRichText = true;
             messageText.horizontalOverflow = HorizontalWrapMode.Wrap; messageText.verticalOverflow = VerticalWrapMode.Overflow;
-            messageText.color = new Color(0.9f, 0.9f, 0.94f);
+            messageText.color = Color.white;
             string safeName = EscapeRichText(displayName), safeBody = EscapeRichText(message);
             string nameMarkup = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
             messageText.text = (string.IsNullOrEmpty(badges) ? "" : "<b>" + EscapeRichText(badges) + "</b> ") + "<b>" + nameMarkup + "</b>: " + safeBody;
@@ -552,7 +565,11 @@ namespace Aura
                         var texture = DownloadHandlerTexture.GetContent(imageRequest);
                         var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
                         avatarCache[userId] = sprite;
-                        if (target != null) target.sprite = sprite;
+                        if (target != null)
+                        {
+                            target.color = Color.white;
+                            target.sprite = sprite;
+                        }
                     }
                 }
             }
@@ -601,14 +618,35 @@ namespace Aura
 
         private void StopChat()
         {
-            try { cancellation?.Cancel(); } catch { }
-            try { socket?.Abort(); socket?.Dispose(); } catch { }
-            cancellation?.Dispose();
-            cancellation = null;
+            _ = StopChatAsync(true);
+        }
+
+        private async Task StopChatAsync(bool updateStatus)
+        {
+            var oldTask = receiveTask;
+            var oldCancellation = cancellation;
+
+            try { oldCancellation?.Cancel(); } catch { }
+            try { socket?.Abort(); } catch { }
+
+            if (oldTask != null)
+            {
+                try { await oldTask; }
+                catch (Exception ex) { Debug.LogWarning("Aura chat shutdown: " + ex.Message); }
+            }
+
+            try { socket?.Dispose(); } catch { }
+            if (cancellation == oldCancellation)
+            {
+                cancellation?.Dispose();
+                cancellation = null;
+            }
+
+            receiveTask = null;
             isConnecting = false;
             isConnected = false;
             joinRequested = false;
-            SetStatus("Отключено");
+            if (updateStatus) SetStatus("Отключено");
         }
     }
 }
