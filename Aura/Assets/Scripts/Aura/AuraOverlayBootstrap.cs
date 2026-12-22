@@ -205,6 +205,7 @@ namespace Aura
         private Vector2 auraLabExpandedSize = new Vector2(980, 720);
         private readonly List<Image> auraLabTabImages = new List<Image>();
         private Text auraLabDetailText;
+        private RectTransform auraLabDetailCardsRoot;
         private GameObject wordArenaPanel;
         private GameObject wordArenaEntryButton;
         private Text wordArenaStatsText;
@@ -1530,15 +1531,17 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var detailViewport = detailViewportObject.GetComponent<RectTransform>();
             detailViewport.anchorMin = Vector2.zero; detailViewport.anchorMax = Vector2.one;
             detailViewport.offsetMin = new Vector2(18, 14); detailViewport.offsetMax = new Vector2(-18, -48);
-            auraLabDetailText = MakeText(detailViewportObject.transform, "", 16, FontStyle.Normal, Vector2.zero, new Vector2(500, 520), TextAnchor.UpperLeft);
-            auraLabDetailText.rectTransform.anchorMin = new Vector2(0, 1); auraLabDetailText.rectTransform.anchorMax = new Vector2(1, 1);
-            auraLabDetailText.rectTransform.pivot = new Vector2(0.5f, 1); auraLabDetailText.rectTransform.anchoredPosition = Vector2.zero; auraLabDetailText.rectTransform.sizeDelta = new Vector2(0, 0);
-            auraLabDetailText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            auraLabDetailText.verticalOverflow = VerticalWrapMode.Overflow;
-            auraLabDetailText.resizeTextForBestFit = false;
-            auraLabDetailText.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var detailContentObject = new GameObject("Detail Cards", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            detailContentObject.transform.SetParent(detailViewportObject.transform, false);
+            auraLabDetailCardsRoot = detailContentObject.GetComponent<RectTransform>();
+            auraLabDetailCardsRoot.anchorMin = new Vector2(0, 1); auraLabDetailCardsRoot.anchorMax = new Vector2(1, 1);
+            auraLabDetailCardsRoot.pivot = new Vector2(0.5f, 1); auraLabDetailCardsRoot.anchoredPosition = Vector2.zero; auraLabDetailCardsRoot.sizeDelta = Vector2.zero;
+            var detailLayout = detailContentObject.GetComponent<VerticalLayoutGroup>();
+            detailLayout.padding = new RectOffset(0, 0, 0, 8); detailLayout.spacing = 10;
+            detailLayout.childControlWidth = true; detailLayout.childControlHeight = true; detailLayout.childForceExpandWidth = true; detailLayout.childForceExpandHeight = false;
+            detailContentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var detailScroll = detailCard.AddComponent<ScrollRect>();
-            detailScroll.viewport = detailViewport; detailScroll.content = auraLabDetailText.rectTransform;
+            detailScroll.viewport = detailViewport; detailScroll.content = auraLabDetailCardsRoot;
             detailScroll.horizontal = false; detailScroll.vertical = true; detailScroll.scrollSensitivity = 20f;
             detailScroll.inertia = true; detailScroll.decelerationRate = 0.08f; detailScroll.movementType = ScrollRect.MovementType.Clamped;
 
@@ -1703,7 +1706,46 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     else detail = "Сообщений: " + moodMessageTotal + "\nАктивных участников: " + chatterCounts.Count + "\nПри малой выборке оценка нестабильна.";
                     break;
             }
-            auraLabDetailText.text = "✦  " + title.ToUpperInvariant() + "  ✦\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nО ЧЁМ ЭТОТ МОДУЛЬ\n" + description + "\n\nТЕКУЩИЕ ПОКАЗАТЕЛИ\n" + detail + "\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nДанные текущей сессии · сбрасываются при перезапуске.";
+            BuildAuraLabDetailCards(title, description, detail);
+        }
+
+        private void BuildAuraLabDetailCards(string title, string description, string detail)
+        {
+            if (auraLabDetailCardsRoot == null) return;
+            for (int i = auraLabDetailCardsRoot.childCount - 1; i >= 0; i--) Destroy(auraLabDetailCardsRoot.GetChild(i).gameObject);
+            CreateLabInfoCard(auraLabDetailCardsRoot, title.ToUpperInvariant(), "✦  AURA LAB  /  LIVE", new Color(0.48f, 0.30f, 0.78f, 1f), 34);
+            CreateLabInfoCard(auraLabDetailCardsRoot, "О ЧЁМ ЭТОТ МОДУЛЬ", description, new Color(0.20f, 0.14f, 0.31f, 1f), 74);
+            var lines = (detail ?? "Нет данных").Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+            if (selectedLabPage == 49)
+            {
+                CreateLabInfoCard(auraLabDetailCardsRoot, "КАК ЧИТАТЬ НАСТРОЕНИЕ", "Это оценка текста, а не мыслей зрителей. Похвала бывает ироничной, критика — конструктивной, короткая фраза без контекста неоднозначна. Не используй эти цифры как автоматическое основание для бана или тайм-аута.", new Color(0.28f, 0.20f, 0.42f, 1f), 104);
+            }
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0) continue;
+                int separator = line.IndexOf(':');
+                string metricTitle = separator > 0 ? line.Substring(0, separator).Trim() : (i == 0 ? "СИГНАЛ" : "ПОКАЗАТЕЛЬ");
+                string metricValue = separator > 0 ? line.Substring(separator + 1).Trim() : line;
+                CreateLabInfoCard(auraLabDetailCardsRoot, metricTitle.ToUpperInvariant(), metricValue, new Color(0.105f, 0.08f, 0.17f, 1f), 64);
+            }
+            CreateLabInfoCard(auraLabDetailCardsRoot, "СЕССИЯ", "Данные текущей сессии · сбрасываются при перезапуске.", new Color(0.15f, 0.105f, 0.23f, 1f), 54);
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private void CreateLabInfoCard(Transform parent, string heading, string body, Color background, float height)
+        {
+            var card = new GameObject("Lab Metric Card", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            card.GetComponent<Image>().color = background;
+            var element = card.GetComponent<LayoutElement>(); element.minHeight = height; element.preferredHeight = height;
+            var title = MakeText(card.transform, heading, 12, FontStyle.Bold, new Vector2(14, -8), new Vector2(500, 22), TextAnchor.MiddleLeft);
+            title.rectTransform.anchorMin = new Vector2(0, 1); title.rectTransform.anchorMax = new Vector2(1, 1); title.rectTransform.offsetMin = new Vector2(14, -30); title.rectTransform.offsetMax = new Vector2(-14, -8);
+            title.color = new Color(0.82f, 0.70f, 1f);
+            var value = MakeText(card.transform, body, 14, FontStyle.Normal, new Vector2(14, -34), new Vector2(500, height - 40), TextAnchor.UpperLeft);
+            value.rectTransform.anchorMin = new Vector2(0, 0); value.rectTransform.anchorMax = new Vector2(1, 1);
+            value.rectTransform.offsetMin = new Vector2(14, 8); value.rectTransform.offsetMax = new Vector2(-14, -32);
+            value.horizontalOverflow = HorizontalWrapMode.Wrap; value.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private void SetLeftTab(int selectedTab)
