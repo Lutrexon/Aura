@@ -1,6 +1,6 @@
 # Aura Overlay (Unity)
 
-Initial implementation for the Twitch aura overlay.
+Aura overlay v2: Unity 6 input/UI compatibility fixes and runtime overlay improvements.
 
 ## What it does
 - Creates a persistent runtime overlay after the scene loads.
@@ -16,3 +16,12 @@ This is an initial implementation and has not been run in the Unity Editor in th
 
 ## Install
 The script is under `Aura/Assets/Scripts/Aura/`. Open the Unity project and check the Console for compilation errors. The overlay is created automatically at runtime.
+
+
+## Version 2 changes
+- Uses the Input System keyboard API for the F1 toggle (requires the Input System package).
+- Creates an EventSystem with InputSystemUIInputModule when the scene does not already provide one, so runtime-created UI controls can receive input.
+- Uses Unity 6's LegacyRuntime.ttf built-in font.
+- Tightens Twitch URL host validation and prevents starting a second connection while a connection is active.
+
+The project has not been executed in the Unity Editor as part of this update. Please verify compilation and UI interaction in Unity 6.3, then test a desktop build and a real Twitch chat connection. WebGL is not supported by this ClientWebSocket implementation.
