@@ -152,6 +152,9 @@ namespace Aura
         private GameObject panel;
         private GameObject evolutionPanel;
         private InputField channelInput;
+        private StreamerAvatarWidget streamerAvatarWidget;
+        private readonly Dictionary<string, Sprite> streamerAvatarCache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> streamerAvatarRequests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private GameObject channelHistoryPanel;
         private const string ChannelHistoryKey = "Aura.Twitch.ChannelHistory.v1";
         private InputField auraPhraseInput;
@@ -512,6 +515,7 @@ namespace Aura
 
             var topAuraPanel = MakePanel(canvasObject.transform, "Aura Counter Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -22), new Vector2(620, 112), new Color(0.039f, 0.039f, 0.071f, 0.98f));
             var topRect = topAuraPanel.GetComponent<RectTransform>(); topRect.pivot = new Vector2(0.5f, 1f);
+            BuildStreamerAvatarWidget(canvasObject.transform);
             var topTitle = MakeText(topAuraPanel.transform, "✦  TWITCH AURA  ✦", 17, FontStyle.Bold, new Vector2(0, -8), new Vector2(580, 28), TextAnchor.MiddleCenter);
             topTitle.rectTransform.anchorMin = new Vector2(0.5f, 1f); topTitle.rectTransform.anchorMax = new Vector2(0.5f, 1f); topTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
             topTitle.color = new Color(0.72f, 0.62f, 1f);
@@ -819,6 +823,122 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             return input;
         }
 
+        private void BuildStreamerAvatarWidget(Transform parent)
+        {
+            var root = new GameObject("Streamer Avatar Widget", typeof(RectTransform), typeof(Image));
+            root.transform.SetParent(parent, false);
+            var rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0, -146);
+            rect.sizeDelta = new Vector2(300, 88);
+            var background = root.GetComponent<Image>();
+            background.color = new Color(0.075f, 0.055f, 0.13f, 0.92f);
+
+            var avatarFrame = new GameObject("Avatar Frame", typeof(RectTransform), typeof(Image));
+            avatarFrame.transform.SetParent(root.transform, false);
+            var frameRect = avatarFrame.GetComponent<RectTransform>();
+            frameRect.anchorMin = new Vector2(0f, 0.5f);
+            frameRect.anchorMax = new Vector2(0f, 0.5f);
+            frameRect.pivot = new Vector2(0f, 0.5f);
+            frameRect.anchoredPosition = new Vector2(12, 0);
+            frameRect.sizeDelta = new Vector2(72, 72);
+            avatarFrame.GetComponent<Image>().color = new Color(0.55f, 0.34f, 0.92f, 1f);
+
+            var avatar = new GameObject("Avatar", typeof(RectTransform), typeof(Image), typeof(Mask));
+            avatar.transform.SetParent(avatarFrame.transform, false);
+            var avatarRect = avatar.GetComponent<RectTransform>();
+            avatarRect.anchorMin = new Vector2(0.5f, 0.5f);
+            avatarRect.anchorMax = new Vector2(0.5f, 0.5f);
+            avatarRect.pivot = new Vector2(0.5f, 0.5f);
+            avatarRect.sizeDelta = new Vector2(66, 66);
+            var avatarImage = avatar.GetComponent<Image>();
+            avatarImage.color = new Color(0.20f, 0.15f, 0.29f, 1f);
+            avatarImage.preserveAspect = true;
+            avatarImage.sprite = CreateStreamerPlaceholderSprite();
+            avatar.GetComponent<Mask>().showMaskGraphic = true;
+
+            var nick = MakeText(root.transform, "#lui_trix", 17, FontStyle.Bold, new Vector2(96, -20), new Vector2(190, 26), TextAnchor.MiddleLeft);
+            nick.color = new Color(0.94f, 0.90f, 1f);
+            var status = MakeText(root.transform, "ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", 10, FontStyle.Bold, new Vector2(96, -49), new Vector2(190, 20), TextAnchor.MiddleLeft);
+            status.color = new Color(0.72f, 0.62f, 0.92f);
+            streamerAvatarWidget = root.AddComponent<StreamerAvatarWidget>();
+            streamerAvatarWidget.Initialize(avatarImage, nick, status);
+            streamerAvatarWidget.SetChannel(currentChannel);
+            streamerAvatarWidget.SetStatus("ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", false);
+        }
+
+        private Sprite CreateStreamerPlaceholderSprite()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - 31.5f) / 31.5f, dy = (y - 31.5f) / 31.5f;
+                bool inside = dx * dx + dy * dy <= 0.94f;
+                bool head = (x - 32) * (x - 32) + (y - 42) * (y - 42) <= 8 * 8;
+                bool shoulders = y >= 9 && y <= 31 && Mathf.Abs(x - 32) <= 20 && (x - 32) * (x - 32) + (y - 27) * (y - 27) <= 22 * 22;
+                pixels[y * size + x] = !inside ? Color.clear : (head || shoulders ? new Color(0.78f, 0.69f, 0.95f, 1f) : new Color(0.20f, 0.14f, 0.31f, 1f));
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private void UpdateStreamerAvatarWidget(string login, string status)
+        {
+            if (streamerAvatarWidget == null) return;
+            streamerAvatarWidget.SetChannel(login);
+            streamerAvatarWidget.SetStatus(status, false);
+            Sprite cached;
+            if (streamerAvatarCache.TryGetValue(login, out cached) && cached != null)
+            {
+                streamerAvatarWidget.SetAvatar(cached);
+                return;
+            }
+            if (!string.IsNullOrEmpty(accessToken) && !streamerAvatarRequests.Contains(login))
+                LoadStreamerAvatarAsync(login);
+        }
+
+        private async void LoadStreamerAvatarAsync(string login)
+        {
+            if (string.IsNullOrEmpty(login) || string.IsNullOrEmpty(accessToken) || streamerAvatarRequests.Contains(login)) return;
+            streamerAvatarRequests.Add(login);
+            try
+            {
+                string imageUrl = null;
+                using (var request = UnityWebRequest.Get("https://api.twitch.tv/helix/users?login=" + UnityWebRequest.EscapeURL(login)))
+                {
+                    request.SetRequestHeader("Client-Id", TwitchClientId);
+                    request.SetRequestHeader("Authorization", "Bearer " + accessToken);
+                    await request.SendWebRequest();
+                    if (request.result != UnityWebRequest.Result.Success) throw new Exception(request.error);
+                    var response = JsonUtility.FromJson<TwitchUserLookupResponse>(request.downloadHandler.text);
+                    if (response != null && response.data != null && response.data.Length > 0) imageUrl = response.data[0].profile_image_url;
+                }
+                if (string.IsNullOrEmpty(imageUrl)) return;
+                using (var imageRequest = UnityWebRequestTexture.GetTexture(imageUrl))
+                {
+                    await imageRequest.SendWebRequest();
+                    if (imageRequest.result != UnityWebRequest.Result.Success) throw new Exception(imageRequest.error);
+                    var texture = DownloadHandlerTexture.GetContent(imageRequest);
+                    if (texture == null) return;
+                    texture.name = "Streamer Avatar " + login;
+                    var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+                    streamerAvatarCache[login] = sprite;
+                    if (streamerAvatarWidget != null && string.Equals(streamerAvatarWidget.ChannelLogin, login, StringComparison.OrdinalIgnoreCase))
+                        streamerAvatarWidget.SetAvatar(sprite);
+                }
+            }
+            catch (Exception ex) { Debug.LogWarning("Aura streamer avatar: " + ex.Message); }
+            finally { streamerAvatarRequests.Remove(login); }
+        }
+
+        [Serializable] private class TwitchUserLookupResponse { public TwitchUserData[] data; }
+
         private GameObject MakeButton(Transform parent, string label, Vector2 position, Vector2 dimensions, Action callback)
         {
             var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
@@ -856,6 +976,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 RefreshAura(); RefreshWordArena(); RefreshChatStats(); RefreshShameCorner(); RefreshBanwordCorner(); RefreshGoodCorner(); RefreshAuraLab();
             }
 
+            UpdateStreamerAvatarWidget(requestedChannel, "Подключение…");
             // Keep a reusable history of previously entered Twitch chat links/channels.
             SaveChannelToHistory(requestedChannel);
             // Save the exact input, so the last selected channel is restored on next launch.
@@ -1044,7 +1165,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }
 
             if (line.IndexOf(" JOIN #" + currentChannel, StringComparison.OrdinalIgnoreCase) >= 0)
-                mainThreadQueue.Enqueue(() => { isConnecting = false; isConnected = true; SetStatus("Подключено к #" + currentChannel); });
+                mainThreadQueue.Enqueue(() => { isConnecting = false; isConnected = true; SetStatus("Подключено к #" + currentChannel); if (streamerAvatarWidget != null) streamerAvatarWidget.SetStatus("ПОДКЛЮЧЕНО", true); });
 
             if (line.IndexOf(" NOTICE ", StringComparison.Ordinal) >= 0 || line.IndexOf("Login authentication failed", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf(" 4", StringComparison.Ordinal) >= 0 || line.IndexOf(" 5", StringComparison.Ordinal) >= 0)
                 mainThreadQueue.Enqueue(() => { AppendChat("Twitch: " + line); SetStatus("Ответ Twitch: " + line); });
@@ -2867,7 +2988,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             isConnecting = false;
             isConnected = false;
             joinRequested = false;
-            if (updateStatus) SetStatus("Отключено");
+            if (updateStatus) { SetStatus("Отключено"); if (streamerAvatarWidget != null) streamerAvatarWidget.SetStatus("ОТКЛЮЧЕНО", false); }
         }
     }
 }
