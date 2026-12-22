@@ -1940,10 +1940,24 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private static bool ContainsBanword(string value)
         {
             if (string.IsNullOrEmpty(value)) return false;
-            // Normalize common leetspeak/Cyrillic-Latin lookalikes and punctuation-separated spellings.
-            string lower = value.ToLowerInvariant()
-                .Replace('ё', 'е').Replace('0', 'о').Replace('3', 'з').Replace('4', 'ч')
-                .Replace('6', 'б').Replace('8', 'в').Replace('@', 'а').Replace('
+            string lower = value.ToLowerInvariant().Replace('ё', 'е');
+            string[] roots = {
+                "хуй", "хуя", "хуе", "хуи", "пизд", "еба", "ебу", "ебл", "ебн", "бля", "бляд",
+                "мудак", "мудил", "долбо", "залуп", "шлюх", "гандон", "говн", "дерьм", "сук",
+                "нахер", "нахуй", "похер", "похуй", "ублюд", "мраз", "сволоч",
+                "fuck", "shit", "bitch", "cunt", "asshole", "motherf", "bastard",
+                "dickhead", "dick", "cock", "pussy", "whore", "slut", "twat", "wanker", "prick",
+                "puta", "puto", "mierda", "joder", "carajo", "foda",
+                "merde", "putain", "connard", "scheiss", "arsch", "fotze", "hurensohn",
+                "stronzo", "cazzo", "merda", "kanker", "tering"
+            };
+            string compact = System.Text.RegularExpressions.Regex.Replace(lower, @"[^\\p{L}\\p{N}]", "");
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (compact.Contains(roots[i])) return true;
+            }
+            return false;
+        }
 
         private void BuildBanwordCorner(Transform parent)
         {
