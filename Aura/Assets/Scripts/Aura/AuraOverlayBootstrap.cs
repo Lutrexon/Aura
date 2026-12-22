@@ -1814,7 +1814,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             {
                 string message = streamChatMessages[i] ?? "";
                 bool question = message.Contains("?") || message.Contains("？");
-                string[] words = System.Text.RegularExpressions.Regex.Split(message.ToLowerInvariant(), @"[^\p{L}\p{N}_]+");
+                string cleanMessage = System.Text.RegularExpressions.Regex.Replace(message, @"https?://\S+|www\.\S+", " ");
+                string[] words = System.Text.RegularExpressions.Regex.Split(cleanMessage.ToLowerInvariant(), @"[^\p{L}\p{N}_@]+");
                 for (int j = 0; j < words.Length; j++)
                 {
                     string word = words[j].Trim('_');
