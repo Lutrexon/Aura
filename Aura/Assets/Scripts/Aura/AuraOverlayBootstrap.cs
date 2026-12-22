@@ -320,7 +320,8 @@ namespace Aura
             }
             data.recentMessages.AddRange(recentChatMessages);
             PlayerPrefs.SetString(PersistentDataKey, JsonUtility.ToJson(data));
-            SavePersistentData();
+            PlayerPrefs.SetInt(SaveKey, aura);
+            PlayerPrefs.Save();
         }
 
         private void LoadPersistentData()
@@ -335,9 +336,9 @@ namespace Aura
                 moodPositive = data.moodPositive; moodNegative = data.moodNegative; moodSarcasm = data.moodSarcasm; moodBoredom = data.moodBoredom; moodHype = data.moodHype;
                 moodQuestions = data.moodQuestions; moodCommands = data.moodCommands; moodGreetings = data.moodGreetings; moodEmotes = data.moodEmotes;
                 moodStreamerPositive = data.moodStreamerPositive; moodStreamerNegative = data.moodStreamerNegative; moodToxicity = data.moodToxicity; moodMessageTotal = data.moodMessageTotal;
-                foreach (var item in data.phrases) { if (item == null || string.IsNullOrEmpty(item.key)) continue; phraseCounts[item.key] = item.count; phraseDisplay[item.key] = item.value; }
-                foreach (var item in data.chatters) { if (item == null || string.IsNullOrEmpty(item.key)) continue; chatterCounts[item.key] = item.count; if (!string.IsNullOrEmpty(item.value)) chatterUserIds[item.key] = item.value; }
-                foreach (var item in data.shame) { if (item == null || string.IsNullOrEmpty(item.key)) continue; shameReasons[item.key] = item.reason; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = item.name; shameUserIds[item.key] = item.userId; shameCategories[item.key] = item.category; shameEvidence[item.key] = item.evidence ?? new List<string>(); }
+                if (data.phrases != null) foreach (var item in data.phrases) { if (item == null || string.IsNullOrEmpty(item.key)) continue; phraseCounts[item.key] = item.count; phraseDisplay[item.key] = item.value ?? item.key; }
+                if (data.chatters != null) foreach (var item in data.chatters) { if (item == null || string.IsNullOrEmpty(item.key)) continue; chatterCounts[item.key] = item.count; if (!string.IsNullOrEmpty(item.value)) chatterUserIds[item.key] = item.value; }
+                if (data.shame != null) foreach (var item in data.shame) { if (item == null || string.IsNullOrEmpty(item.key)) continue; shameReasons[item.key] = item.reason ?? "Нет описания"; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = item.name ?? item.key; shameUserIds[item.key] = item.userId ?? ""; shameCategories[item.key] = item.category ?? ""; shameEvidence[item.key] = item.evidence ?? new List<string>(); }
                 recentChatMessages.Clear(); if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
             }
             catch (Exception ex) { Debug.LogWarning("Aura save data could not be loaded: " + ex.Message); aura = PlayerPrefs.GetInt(SaveKey, 0); }
