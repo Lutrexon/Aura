@@ -1525,13 +1525,22 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             detailRect.anchorMin = new Vector2(0, 0); detailRect.anchorMax = new Vector2(1, 1); detailRect.pivot = new Vector2(0, 1);
             detailRect.anchoredPosition = new Vector2(344, -8); detailRect.sizeDelta = new Vector2(-362, -16);
             MakeText(detailCard.transform, "АНАЛИТИКА  /  LIVE", 11, FontStyle.Bold, new Vector2(18, -12), new Vector2(500, 24), TextAnchor.MiddleLeft).color = new Color(0.64f, 0.52f, 0.88f);
-            auraLabDetailText = MakeText(detailCard.transform, "", 16, FontStyle.Normal, new Vector2(18, -48), new Vector2(500, 520), TextAnchor.UpperLeft);
-            auraLabDetailText.rectTransform.anchorMin = new Vector2(0, 0); auraLabDetailText.rectTransform.anchorMax = new Vector2(1, 1);
-            auraLabDetailText.rectTransform.offsetMin = new Vector2(18, 14); auraLabDetailText.rectTransform.offsetMax = new Vector2(-18, -48);
+            var detailViewportObject = new GameObject("Detail Viewport", typeof(RectTransform), typeof(RectMask2D));
+            detailViewportObject.transform.SetParent(detailCard.transform, false);
+            var detailViewport = detailViewportObject.GetComponent<RectTransform>();
+            detailViewport.anchorMin = Vector2.zero; detailViewport.anchorMax = Vector2.one;
+            detailViewport.offsetMin = new Vector2(18, 14); detailViewport.offsetMax = new Vector2(-18, -48);
+            auraLabDetailText = MakeText(detailViewportObject.transform, "", 16, FontStyle.Normal, Vector2.zero, new Vector2(500, 520), TextAnchor.UpperLeft);
+            auraLabDetailText.rectTransform.anchorMin = new Vector2(0, 1); auraLabDetailText.rectTransform.anchorMax = new Vector2(1, 1);
+            auraLabDetailText.rectTransform.pivot = new Vector2(0.5f, 1); auraLabDetailText.rectTransform.anchoredPosition = Vector2.zero; auraLabDetailText.rectTransform.sizeDelta = new Vector2(0, 0);
             auraLabDetailText.horizontalOverflow = HorizontalWrapMode.Wrap;
             auraLabDetailText.verticalOverflow = VerticalWrapMode.Overflow;
             auraLabDetailText.resizeTextForBestFit = false;
-            auraLabDetailText.resizeTextMinSize = 12; auraLabDetailText.resizeTextMaxSize = 16;
+            auraLabDetailText.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var detailScroll = detailCard.AddComponent<ScrollRect>();
+            detailScroll.viewport = detailViewport; detailScroll.content = auraLabDetailText.rectTransform;
+            detailScroll.horizontal = false; detailScroll.vertical = true; detailScroll.scrollSensitivity = 20f;
+            detailScroll.inertia = true; detailScroll.decelerationRate = 0.08f; detailScroll.movementType = ScrollRect.MovementType.Clamped;
 
             auraLabResizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
             var resizeHandle = auraLabResizeHandle;
