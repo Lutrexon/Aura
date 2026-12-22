@@ -118,7 +118,7 @@ namespace Aura
         private ScrollRect rankScroll;
         private Text rankListText;
         private RectTransform rankListTextRect;
-        private const int RankListLineCount = 10007;
+        private const int RankListLineCount = 10008;
         private const int RankListWindowLines = 24;
         private const float RankListLineHeight = 18f;
         private int aura;
