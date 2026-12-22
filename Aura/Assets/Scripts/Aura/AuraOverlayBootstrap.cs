@@ -1280,7 +1280,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             auraLabPanel = MakePanel(parent, "Aura Lab · 20 sections", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 690), new Color(0.035f, 0.028f, 0.075f, 0.99f));
             auraLabPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
-            MakeText(auraLabPanel.transform, "✦ AURA LAB  /  20 СИСТЕМ АНАЛИЗА ✦", 22, FontStyle.Bold, new Vector2(24, -16), new Vector2(850, 42), TextAnchor.MiddleCenter).color = new Color(0.78f, 0.63f, 1f);
+            MakeText(auraLabPanel.transform, "✦ AURA LAB  /  20 СИСТЕМ АНАЛИЗА ✦", 22, FontStyle.Bold, new Vector2(24, -16), new Vector2(690, 42), TextAnchor.MiddleCenter).color = new Color(0.78f, 0.63f, 1f);
             MakeButton(auraLabPanel.transform, "ЗАКРЫТЬ", new Vector2(750, -62), new Vector2(112, 30), ToggleAuraLab);
             MakeText(auraLabPanel.transform, "ВЫБЕРИ МОДУЛЬ", 11, FontStyle.Bold, new Vector2(24, -64), new Vector2(200, 24), TextAnchor.MiddleLeft).color = new Color(0.62f, 0.52f, 0.84f);
             var navObject = new GameObject("Lab Navigation", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
@@ -1307,8 +1307,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             for (int i = 0; i < LabTitles.Length; i++)
             {
                 int index = i;
-                var button = MakeButton(contentRect, (i + 1).ToString("00") + "  ·  " + LabTitles[i], Vector2.zero, new Vector2(270, 38), () => SelectLabPage(index));
-                var buttonLayout = button.AddComponent<LayoutElement>();
+                string buttonLabel = (i + 1).ToString("00") + "  ·  " + LabTitles[i];
+                MakeButton(contentRect, buttonLabel, Vector2.zero, new Vector2(270, 38), () => SelectLabPage(index));
+                var buttonLayout = contentRect.GetChild(contentRect.childCount - 1).gameObject.AddComponent<LayoutElement>();
                 buttonLayout.minHeight = 38; buttonLayout.preferredHeight = 38;
             }
             var detailCard = MakePanel(auraLabPanel.transform, "Lab Detail Card", new Vector2(0, 1), new Vector2(0, 1), new Vector2(344, -96), new Vector2(532, 560), new Color(0.065f, 0.05f, 0.12f, 1f));
