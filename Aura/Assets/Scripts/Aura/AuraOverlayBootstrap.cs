@@ -826,25 +826,51 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
         private void BuildStreamerAvatarWidget(Transform parent)
         {
-            var root = new GameObject("Streamer Avatar Widget", typeof(RectTransform), typeof(Image));
+            // Compact top-center card. Layout groups own all child positioning.
+            var root = new GameObject("Streamer Avatar Widget", typeof(RectTransform), typeof(Image),
+                typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter), typeof(Outline));
             root.transform.SetParent(parent, false);
             var rect = root.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 1f);
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0, -146);
-            rect.sizeDelta = new Vector2(300, 116);
+            rect.sizeDelta = Vector2.zero;
+
             var background = root.GetComponent<Image>();
-            background.color = new Color(0.075f, 0.055f, 0.13f, 0.92f);
+            background.color = new Color(0.075f, 0.063f, 0.10f, 0.97f);
+            var outline = root.GetComponent<Outline>();
+            outline.effectColor = new Color(0.42f, 0.25f, 0.68f, 0.85f);
+            outline.effectDistance = new Vector2(1f, -1f);
+
+            var layout = root.GetComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(11, 13, 10, 10);
+            layout.spacing = 11f;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            var fitter = root.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var avatarSlot = new GameObject("Avatar Slot 52x52", typeof(RectTransform), typeof(LayoutElement));
+            avatarSlot.transform.SetParent(root.transform, false);
+            var avatarSlotLayout = avatarSlot.GetComponent<LayoutElement>();
+            avatarSlotLayout.minWidth = avatarSlotLayout.preferredWidth = 52f;
+            avatarSlotLayout.minHeight = avatarSlotLayout.preferredHeight = 52f;
+            avatarSlotLayout.flexibleWidth = 0f;
+            avatarSlotLayout.flexibleHeight = 0f;
 
             var avatarFrame = new GameObject("Avatar Frame", typeof(RectTransform), typeof(Image));
-            avatarFrame.transform.SetParent(root.transform, false);
+            avatarFrame.transform.SetParent(avatarSlot.transform, false);
             var frameRect = avatarFrame.GetComponent<RectTransform>();
-            frameRect.anchorMin = new Vector2(0f, 0.5f);
-            frameRect.anchorMax = new Vector2(0f, 0.5f);
-            frameRect.pivot = new Vector2(0f, 0.5f);
-            frameRect.anchoredPosition = new Vector2(12, -38);
-            frameRect.sizeDelta = new Vector2(72, 72);
+            frameRect.anchorMin = new Vector2(0.5f, 0.5f);
+            frameRect.anchorMax = new Vector2(0.5f, 0.5f);
+            frameRect.pivot = new Vector2(0.5f, 0.5f);
+            frameRect.anchoredPosition = Vector2.zero;
+            frameRect.sizeDelta = new Vector2(52f, 52f);
             avatarFrame.GetComponent<Image>().color = new Color(0.55f, 0.34f, 0.92f, 1f);
 
             var avatarMask = new GameObject("Circular Mask", typeof(RectTransform), typeof(Image), typeof(Mask));
@@ -853,32 +879,73 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             avatarRect.anchorMin = new Vector2(0.5f, 0.5f);
             avatarRect.anchorMax = new Vector2(0.5f, 0.5f);
             avatarRect.pivot = new Vector2(0.5f, 0.5f);
-            avatarRect.sizeDelta = new Vector2(66, 66);
+            avatarRect.anchoredPosition = Vector2.zero;
+            avatarRect.sizeDelta = new Vector2(48f, 48f);
             var maskImage = avatarMask.GetComponent<Image>();
             maskImage.sprite = CreateCircleMaskSprite();
             maskImage.color = Color.white;
             avatarMask.GetComponent<Mask>().showMaskGraphic = false;
+
             var portraitObject = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
             portraitObject.transform.SetParent(avatarMask.transform, false);
             var portraitRect = portraitObject.GetComponent<RectTransform>();
-            portraitRect.anchorMin = Vector2.zero; portraitRect.anchorMax = Vector2.one;
-            portraitRect.offsetMin = Vector2.zero; portraitRect.offsetMax = Vector2.zero;
+            portraitRect.anchorMin = Vector2.zero;
+            portraitRect.anchorMax = Vector2.one;
+            portraitRect.pivot = new Vector2(0.5f, 0.5f);
+            portraitRect.offsetMin = Vector2.zero;
+            portraitRect.offsetMax = Vector2.zero;
             var avatarImage = portraitObject.GetComponent<Image>();
             avatarImage.color = Color.white;
             avatarImage.preserveAspect = true;
             streamerAvatarPlaceholder = CreateStreamerPlaceholderSprite();
             avatarImage.sprite = streamerAvatarPlaceholder;
 
-            var nick = MakeText(root.transform, "#lui_trix", 17, FontStyle.Bold, new Vector2(96, -20), new Vector2(190, 26), TextAnchor.MiddleLeft);
-            nick.color = new Color(0.94f, 0.90f, 1f);
-            var status = MakeText(root.transform, "ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", 10, FontStyle.Bold, new Vector2(96, -49), new Vector2(190, 20), TextAnchor.MiddleLeft);
+            var textBlock = new GameObject("Streamer Text Block", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            textBlock.transform.SetParent(root.transform, false);
+            var textBlockLayout = textBlock.GetComponent<LayoutElement>();
+            textBlockLayout.minWidth = 190f;
+            textBlockLayout.preferredWidth = 190f;
+            textBlockLayout.minHeight = 56f;
+            textBlockLayout.preferredHeight = 56f;
+            textBlockLayout.flexibleWidth = 0f;
+            textBlockLayout.flexibleHeight = 0f;
+            var vertical = textBlock.GetComponent<VerticalLayoutGroup>();
+            vertical.padding = new RectOffset(0, 0, 1, 1);
+            vertical.spacing = 2f;
+            vertical.childAlignment = TextAnchor.MiddleLeft;
+            vertical.childControlWidth = true;
+            vertical.childControlHeight = true;
+            vertical.childForceExpandWidth = true;
+            vertical.childForceExpandHeight = false;
+
+            var nick = MakeText(textBlock.transform, "#lui_trix", 18, FontStyle.Bold, Vector2.zero,
+                new Vector2(190, 24), TextAnchor.MiddleLeft);
+            nick.color = new Color(0.96f, 0.94f, 1f);
+            var nickLayout = nick.gameObject.AddComponent<LayoutElement>();
+            nickLayout.minHeight = 24f;
+            nickLayout.preferredHeight = 24f;
+            nickLayout.flexibleWidth = 1f;
+
+            var status = MakeText(textBlock.transform, "● ПОДКЛЮЧЕНИЕ…", 12, FontStyle.Bold, Vector2.zero,
+                new Vector2(190, 16), TextAnchor.MiddleLeft);
             status.color = new Color(0.72f, 0.62f, 0.92f);
-            var liveStatus = MakeText(root.transform, "○ СТАТУС ЭФИРА: ПРОВЕРКА…", 9, FontStyle.Bold, new Vector2(-14, -91), new Vector2(124, 18), TextAnchor.MiddleCenter);
-            liveStatus.color = new Color(0.72f, 0.62f, 0.92f);
+            var statusLayout = status.gameObject.AddComponent<LayoutElement>();
+            statusLayout.minHeight = 16f;
+            statusLayout.preferredHeight = 16f;
+            statusLayout.flexibleWidth = 1f;
+
+            var liveStatus = MakeText(textBlock.transform, "○ СТАТУС ЭФИРА: ПРОВЕРКА…", 10, FontStyle.Bold, Vector2.zero,
+                new Vector2(190, 14), TextAnchor.MiddleLeft);
+            liveStatus.color = new Color(0.72f, 0.72f, 0.82f);
+            var liveLayout = liveStatus.gameObject.AddComponent<LayoutElement>();
+            liveLayout.minHeight = 14f;
+            liveLayout.preferredHeight = 14f;
+            liveLayout.flexibleWidth = 1f;
+
             streamerAvatarWidget = root.AddComponent<StreamerAvatarWidget>();
             streamerAvatarWidget.Initialize(avatarImage, nick, status, liveStatus);
             streamerAvatarWidget.SetChannel(currentChannel);
-            streamerAvatarWidget.SetStatus("ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", false);
+            streamerAvatarWidget.SetStatus("ПОДКЛЮЧЕНИЕ…", false);
         }
 
         private Sprite CreateCircleMaskSprite()
