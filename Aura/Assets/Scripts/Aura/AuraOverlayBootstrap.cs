@@ -115,6 +115,12 @@ namespace Aura
         private readonly HashSet<string> avatarRequests = new HashSet<string>();
         private readonly Dictionary<string, float> avatarRetryAfter = new Dictionary<string, float>();
         private Text achievementText;
+        private ScrollRect rankScroll;
+        private Text rankListText;
+        private RectTransform rankListTextRect;
+        private const int RankListLineCount = 10007;
+        private const int RankListWindowLines = 24;
+        private const float RankListLineHeight = 18f;
         private int aura;
         private bool isConnecting;
         private bool isConnected;
@@ -244,20 +250,27 @@ namespace Aura
             rankViewport.anchoredPosition = new Vector2(18, -306); rankViewport.sizeDelta = new Vector2(484, 316);
             rankScrollObject.GetComponent<Image>().color = new Color(0.06f, 0.045f, 0.11f, 0.9f);
             rankScrollObject.GetComponent<Mask>().showMaskGraphic = false;
-            var rankContent = new GameObject("Aura Rank List", typeof(RectTransform), typeof(Text));
+            var rankContent = new GameObject("Aura Rank List", typeof(RectTransform));
             rankContent.transform.SetParent(rankScrollObject.transform, false);
             var rankContentRect = rankContent.GetComponent<RectTransform>();
             rankContentRect.anchorMin = new Vector2(0, 1); rankContentRect.anchorMax = new Vector2(1, 1); rankContentRect.pivot = new Vector2(0.5f, 1);
-            rankContentRect.anchoredPosition = Vector2.zero; rankContentRect.sizeDelta = new Vector2(0, 180000);
-            var rankListText = rankContent.GetComponent<Text>();
+            rankContentRect.anchoredPosition = Vector2.zero; rankContentRect.sizeDelta = new Vector2(0, RankListLineCount * RankListLineHeight);
+            var rankTextObject = new GameObject("Visible Rank Lines", typeof(RectTransform), typeof(Text));
+            rankTextObject.transform.SetParent(rankContent.transform, false);
+            rankListTextRect = rankTextObject.GetComponent<RectTransform>();
+            rankListTextRect.anchorMin = new Vector2(0, 1); rankListTextRect.anchorMax = new Vector2(1, 1); rankListTextRect.pivot = new Vector2(0.5f, 1);
+            rankListTextRect.sizeDelta = new Vector2(0, RankListWindowLines * RankListLineHeight);
+            rankListText = rankTextObject.GetComponent<Text>();
             rankListText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             rankListText.fontSize = 13; rankListText.lineSpacing = 1.15f; rankListText.alignment = TextAnchor.UpperLeft;
             rankListText.color = new Color(0.88f, 0.84f, 1f); rankListText.horizontalOverflow = HorizontalWrapMode.Wrap;
             rankListText.verticalOverflow = VerticalWrapMode.Overflow; rankListText.supportRichText = false;
-            rankListText.text = BuildAuraRankList();
-            var rankScroll = rankScrollObject.GetComponent<ScrollRect>();
+            rankScroll = rankScrollObject.GetComponent<ScrollRect>();
             rankScroll.content = rankContentRect; rankScroll.viewport = rankViewport; rankScroll.horizontal = false; rankScroll.vertical = true;
             rankScroll.movementType = ScrollRect.MovementType.Clamped;
+            rankScroll.onValueChanged.AddListener(_ => RefreshRankListWindow());
+            RefreshRankListWindow();
+
             auraNoticeText = MakeText(canvasObject.transform, "", 30, FontStyle.Bold, Vector2.zero, new Vector2(700, 70), TextAnchor.MiddleCenter);
             auraNoticeText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             auraNoticeText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
@@ -849,6 +862,29 @@ namespace Aura
             var lines = (chatText.text + (chatText.text.Length == 0 ? "" : "\n") + line).Split('\n');
             var start = Math.Max(0, lines.Length - 14);
             chatText.text = string.Join("\n", lines, start, lines.Length - start);
+        }
+
+        private void RefreshRankListWindow()
+        {
+            if (rankScroll == null || rankListText == null || rankListTextRect == null) return;
+            int maxStart = Mathf.Max(0, RankListLineCount - RankListWindowLines);
+            int start = Mathf.Clamp(Mathf.RoundToInt((1f - rankScroll.verticalNormalizedPosition) * maxStart), 0, maxStart);
+            var lines = new StringBuilder();
+            int end = Mathf.Min(RankListLineCount, start + RankListWindowLines);
+            for (int line = start; line < end; line++)
+            {
+                if (line == 0) lines.AppendLine("ОТРИЦАТЕЛЬНАЯ АУРА — 5 СТЕПЕНЕЙ СТРИМЕРСКОГО ПОЗОРА");
+                else if (line >= 1 && line <= 5)
+                {
+                    string[] negativeRanks = { "−1  🤡 Опозорившийся в чате", "−5  🥴 Посмешище чата", "−10 💀 Кринж эфира", "−25 🗑️ Позор стримерского сообщества", "−50 ☠️ Легендарный провал трансляции" };
+                    lines.AppendLine(negativeRanks[line - 1]);
+                }
+                else if (line == 6) lines.AppendLine();
+                else if (line == 7) lines.AppendLine("ПОЛОЖИТЕЛЬНАЯ АУРА — 10 000 РАНГОВ СТРИМЕРА");
+                else lines.AppendLine((line - 7).ToString("00000") + "  " + GetAuraRankName(line - 7));
+            }
+            rankListText.text = lines.ToString();
+            rankListTextRect.anchoredPosition = new Vector2(0, -start * RankListLineHeight);
         }
 
         private void RefreshAura()
