@@ -1422,6 +1422,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var scroll = navObject.GetComponent<ScrollRect>();
             scroll.viewport = viewportRect; scroll.content = auraLabContentRect; scroll.horizontal = false; scroll.vertical = true;
+            scroll.scrollSensitivity = 85f;
+            scroll.decelerationRate = 0.12f;
             for (int i = 0; i < 50; i++)
             {
                 int index = i;
