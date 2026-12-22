@@ -671,7 +671,10 @@ namespace Aura
                 auraNoticeText.color = new Color(auraNoticeText.color.r, auraNoticeText.color.g, auraNoticeText.color.b, 1f - t * t);
                 if (counter != null)
                 {
-                    float attack = gained ? 1.62f : 1.28f;\n                    float kick = Mathf.Sin(Mathf.Clamp01(t * 2.4f) * Mathf.PI * 0.5f);\n                    float recoil = Mathf.Exp(-8f * Mathf.Clamp01((t - 0.35f) / 0.65f)) * Mathf.Cos(t * 20f);\n                    float pulse = 1f + (attack - 1f) * kick + 0.12f * recoil;
+                    float attack = gained ? 1.62f : 1.28f;
+                    float kick = Mathf.Sin(Mathf.Clamp01(t * 2.4f) * Mathf.PI * 0.5f);
+                    float recoil = Mathf.Exp(-8f * Mathf.Clamp01((t - 0.35f) / 0.65f)) * Mathf.Cos(t * 20f);
+                    float pulse = 1f + (attack - 1f) * kick + 0.12f * recoil;
                     counter.localScale = counterBase * pulse;
                 }
                 yield return null;
