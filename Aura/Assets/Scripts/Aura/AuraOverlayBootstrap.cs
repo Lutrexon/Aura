@@ -1373,21 +1373,32 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
 
             for (int i = 0; i < entries.Count; i++)
             {
-                string phrase = phraseDisplay.ContainsKey(entries[i].Key) ? phraseDisplay[entries[i].Key] : entries[i].Key;
-                phrase = phrase.Replace("\r", " ").Replace("\n", " ");
+                string phraseToCopy = phraseDisplay.ContainsKey(entries[i].Key) ? phraseDisplay[entries[i].Key] : entries[i].Key;
+                string phrase = phraseToCopy.Replace("\r", " ").Replace("\n", " ");
                 if (phrase.Length > 105) phrase = phrase.Substring(0, 102) + "…";
                 var row = CreateStatsRow(topPhrasesRowsRoot, "Phrase #" + (i + 1), i, 54);
+                var copyButton = row.AddComponent<Button>();
+                copyButton.targetGraphic = row.GetComponent<Image>();
+                copyButton.transition = Selectable.Transition.None;
+                copyButton.onClick.AddListener(() =>
+                {
+                    GUIUtility.systemCopyBuffer = phraseToCopy;
+                    SetStatus("Фраза скопирована в буфер обмена.");
+                });
                 var place = MakeText(row.transform, i == 0 ? "♛ #1" : "#" + (i + 1), 14, FontStyle.Bold, Vector2.zero, new Vector2(58, 42), TextAnchor.MiddleCenter);
                 place.rectTransform.anchorMin = new Vector2(0, 0.5f); place.rectTransform.anchorMax = new Vector2(0, 0.5f); place.rectTransform.pivot = new Vector2(0, 0.5f); place.rectTransform.anchoredPosition = new Vector2(5, 0);
                 place.color = i == 0 ? new Color(1f, 0.82f, 0.36f) : i == 1 ? new Color(0.78f, 0.82f, 0.94f) : i == 2 ? new Color(0.88f, 0.58f, 0.39f) : new Color(0.72f, 0.64f, 0.9f);
+                place.raycastTarget = false;
                 var phraseText = MakeText(row.transform, phrase, 13, FontStyle.Normal, Vector2.zero, new Vector2(340, 42), TextAnchor.MiddleLeft);
                 phraseText.rectTransform.anchorMin = new Vector2(0, 0); phraseText.rectTransform.anchorMax = new Vector2(1, 1);
                 phraseText.rectTransform.offsetMin = new Vector2(68, 4); phraseText.rectTransform.offsetMax = new Vector2(-105, -4);
                 phraseText.horizontalOverflow = HorizontalWrapMode.Wrap; phraseText.verticalOverflow = VerticalWrapMode.Truncate;
                 phraseText.resizeTextForBestFit = true; phraseText.resizeTextMinSize = 10; phraseText.resizeTextMaxSize = 13;
+                phraseText.raycastTarget = false;
                 var count = MakeText(row.transform, MessageCount(entries[i].Value), 11, FontStyle.Bold, Vector2.zero, new Vector2(92, 40), TextAnchor.MiddleRight);
                 count.rectTransform.anchorMin = new Vector2(1, 0.5f); count.rectTransform.anchorMax = new Vector2(1, 0.5f); count.rectTransform.pivot = new Vector2(1, 0.5f); count.rectTransform.anchoredPosition = new Vector2(-10, 0);
                 count.color = new Color(0.78f, 0.7f, 1f);
+                count.raycastTarget = false;
             }
         }
 
