@@ -2242,6 +2242,18 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 case "caps": badge = "Капс-абьюзер"; icon = "‼"; accent = new Color(1f, 0.48f, 0.58f); badgeColor = new Color(1f, 0.66f, 0.72f); break;
                 case "toxic": badge = "Грубиян"; icon = "☁"; accent = new Color(1f, 0.42f, 0.48f); badgeColor = new Color(1f, 0.62f, 0.66f); break;
                 case "copy": badge = "Копипастер"; icon = "▤"; accent = new Color(0.66f, 0.72f, 1f); badgeColor = new Color(0.74f, 0.78f, 1f); break;
+                case "promo": badge = "Рекламщик"; icon = "▣"; accent = new Color(0.55f, 0.82f, 1f); badgeColor = new Color(0.68f, 0.88f, 1f); break;
+                case "scam": badge = "Сомнительный розыгрыш"; icon = "⚠"; accent = new Color(1f, 0.48f, 0.42f); badgeColor = new Color(1f, 0.66f, 0.58f); break;
+                case "spoiler": badge = "Спойлерщик"; icon = "◉"; accent = new Color(0.72f, 0.58f, 1f); badgeColor = new Color(0.82f, 0.72f, 1f); break;
+                case "backseat": badge = "Режиссёр игры"; icon = "⌖"; accent = new Color(0.50f, 0.78f, 1f); badgeColor = new Color(0.66f, 0.86f, 1f); break;
+                case "demand": badge = "Требовательный зритель"; icon = "☷"; accent = new Color(1f, 0.68f, 0.42f); badgeColor = new Color(1f, 0.78f, 0.56f); break;
+                case "privilege": badge = "Охотник за привилегиями"; icon = "♜"; accent = new Color(0.78f, 0.66f, 1f); badgeColor = new Color(0.86f, 0.78f, 1f); break;
+                case "harassment": badge = "Зазыватель травли"; icon = "⚑"; accent = new Color(1f, 0.42f, 0.52f); badgeColor = new Color(1f, 0.64f, 0.70f); break;
+                case "bait": badge = "Провокатор на спор"; icon = "⚡"; accent = new Color(1f, 0.58f, 0.66f); badgeColor = new Color(1f, 0.70f, 0.76f); break;
+                case "offplatform": badge = "Уводит из чата"; icon = "↗"; accent = new Color(0.58f, 0.78f, 1f); badgeColor = new Color(0.70f, 0.86f, 1f); break;
+                case "emoteflood": badge = "Эмоути-флудер"; icon = "☺"; accent = new Color(0.98f, 0.68f, 0.86f); badgeColor = new Color(1f, 0.78f, 0.90f); break;
+                case "wall": badge = "Стена текста"; icon = "▥"; accent = new Color(0.64f, 0.72f, 0.90f); badgeColor = new Color(0.76f, 0.82f, 0.96f); break;
+                case "provoker": badge = "Заводила споров"; icon = "⚡"; accent = new Color(1f, 0.58f, 0.66f); badgeColor = new Color(1f, 0.70f, 0.76f); break;
                 case "expert": badge = "Диванный эксперт"; icon = "◈"; accent = new Color(0.54f, 0.78f, 1f); badgeColor = new Color(0.66f, 0.82f, 1f); break;
                 case "bot": badge = "Подозрительная активность"; icon = "◎"; accent = new Color(0.68f, 0.72f, 0.78f); badgeColor = new Color(0.76f, 0.80f, 0.86f); break;
                 case "double": badge = "Переобуватель"; icon = "⇄"; accent = new Color(0.76f, 0.72f, 1f); badgeColor = new Color(0.84f, 0.78f, 1f); break;
