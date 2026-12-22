@@ -1010,15 +1010,6 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (topChattersTabImage != null) topChattersTabImage.color = selectedTab == 3 ? active : inactive;
         }
 
-        {
-            if (connectionTabContent != null) connectionTabContent.SetActive(showConnection);
-            if (phrasesChatTabContent != null) phrasesChatTabContent.SetActive(!showConnection);
-            if (connectionTabImage != null) connectionTabImage.color = showConnection
-                ? new Color(0.55f, 0.34f, 0.88f, 1f) : new Color(0.16f, 0.11f, 0.25f, 1f);
-            if (phrasesChatTabImage != null) phrasesChatTabImage.color = !showConnection
-                ? new Color(0.55f, 0.34f, 0.88f, 1f) : new Color(0.16f, 0.11f, 0.25f, 1f);
-        }
-
         private void SetStatus(string value)
         {
             if (statusText != null)
