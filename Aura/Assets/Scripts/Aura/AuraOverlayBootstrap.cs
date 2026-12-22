@@ -208,6 +208,7 @@ namespace Aura
         private GameObject wordArenaPanel;
         private Text wordArenaStatsText;
         private Image wordArenaAdvantageFill;
+        private Coroutine wordArenaAnimation;
         private int positiveWordWins;
         private int negativeWordWins;
         private GameObject auraLabResizeHandle;
@@ -420,11 +421,11 @@ namespace Aura
             MakeText(phrasesChatTabContent.transform, "Фраза для +1 ауры", 13, FontStyle.Bold, new Vector2(16, -28), new Vector2(160, 34), TextAnchor.MiddleLeft);
             auraPhraseInput = MakeInput(phrasesChatTabContent.transform, PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура"), new Vector2(178, -28), new Vector2(208, 34));
             auraPhrase = auraPhraseInput.text;
-            auraPhraseInput.onValueChanged.AddListener(value => { auraPhrase = value; PlayerPrefs.SetString(AuraPhraseKey, value); });
+            auraPhraseInput.onValueChanged.AddListener(value => { auraPhrase = value; PlayerPrefs.SetString(AuraPhraseKey, value); RefreshWordArena(); });
             MakeText(phrasesChatTabContent.transform, "Фраза для −1 ауры", 13, FontStyle.Bold, new Vector2(16, -68), new Vector2(160, 34), TextAnchor.MiddleLeft);
             auraRemovePhraseInput = MakeInput(phrasesChatTabContent.transform, PlayerPrefs.GetString(AuraRemovePhraseKey, "-1000 аура"), new Vector2(178, -68), new Vector2(208, 34));
             auraRemovePhrase = auraRemovePhraseInput.text;
-            auraRemovePhraseInput.onValueChanged.AddListener(value => { auraRemovePhrase = value; PlayerPrefs.SetString(AuraRemovePhraseKey, value); });
+            auraRemovePhraseInput.onValueChanged.AddListener(value => { auraRemovePhrase = value; PlayerPrefs.SetString(AuraRemovePhraseKey, value); RefreshWordArena(); });
             var chatLabel = MakeText(phrasesChatTabContent.transform, "ЧАТ", 12, FontStyle.Bold, new Vector2(16, -112), new Vector2(520, 26), TextAnchor.MiddleLeft);
             chatLabel.color = new Color(0.72f, 0.58f, 1f);
             var scrollObject = new GameObject("Chat Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
@@ -1558,11 +1559,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             int total = positiveWordWins + negativeWordWins;
             float plusShare = total == 0 ? 0.5f : (float)positiveWordWins / total;
-            if (wordArenaAdvantageFill != null)
-            {
-                var r = wordArenaAdvantageFill.rectTransform;
-                r.anchorMax = new Vector2(Mathf.Clamp(plusShare, 0.03f, 0.97f), 1f);
-            }
+            if (wordArenaAnimation != null) StopCoroutine(wordArenaAnimation);
+            if (wordArenaAdvantageFill != null) wordArenaAnimation = StartCoroutine(AnimateWordArena(Mathf.Clamp(plusShare, 0.03f, 0.97f)));
             if (wordArenaStatsText != null)
             {
                 string lead = positiveWordWins == negativeWordWins ? "НИЧЬЯ — АРЕНА НА РАВНЫХ" : positiveWordWins > negativeWordWins ? "ПЕРЕВЕС У СТОРОНЫ ПЛЮС ✦" : "ПЕРЕВЕС У СТОРОНЫ МИНУС ☠";
@@ -1570,6 +1568,24 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     "\n\n− ФРАЗА: " + (string.IsNullOrEmpty(auraRemovePhrase) ? "не задана" : auraRemovePhrase) + "\nПОБЕД: " + negativeWordWins +
                     "\n\nПЕРЕВЕС: " + Math.Abs(positiveWordWins - negativeWordWins);
             }
+        }
+
+        private IEnumerator AnimateWordArena(float target)
+        {
+            if (wordArenaAdvantageFill == null) yield break;
+            var rect = wordArenaAdvantageFill.rectTransform;
+            float start = rect.anchorMax.x;
+            float elapsed = 0f;
+            while (elapsed < 0.45f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / 0.45f);
+                t = t * t * (3f - 2f * t);
+                rect.anchorMax = new Vector2(Mathf.Lerp(start, target, t), 1f);
+                yield return null;
+            }
+            rect.anchorMax = new Vector2(target, 1f);
+            wordArenaAnimation = null;
         }
 
         private void ApplyAuraLabTabStyle()
