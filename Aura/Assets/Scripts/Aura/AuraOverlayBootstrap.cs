@@ -216,6 +216,8 @@ namespace Aura
         private readonly Dictionary<string, int> shameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> shameCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<string>> shameEvidence = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> shameSentiments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> shameFalsePositives = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private GameObject shameDossierPanel;
         private GameObject resetConfirmationPanel;
         private readonly Dictionary<string, string> lastUserMessages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -291,7 +293,7 @@ namespace Aura
 
 
         [Serializable] private class SavedCounter { public string key; public string value; public int count; }
-        [Serializable] private class SavedShame { public string key; public string name; public string userId; public string category; public string reason; public int count; public List<string> evidence = new List<string>(); }
+        [Serializable] private class SavedShame { public string key; public string name; public string userId; public string category; public string reason; public string sentiment; public bool falsePositive; public int count; public List<string> evidence = new List<string>(); }
         [Serializable] private class AuraPersistentData
         {
             public int aura, positiveWins, negativeWins;
@@ -314,7 +316,7 @@ namespace Aura
             foreach (var pair in shameReasons)
             {
                 var item = new SavedShame { key = pair.Key, reason = pair.Value, count = shameCounts.ContainsKey(pair.Key) ? shameCounts[pair.Key] : 0 };
-                shameDisplayNames.TryGetValue(pair.Key, out item.name); shameUserIds.TryGetValue(pair.Key, out item.userId); shameCategories.TryGetValue(pair.Key, out item.category);
+                shameDisplayNames.TryGetValue(pair.Key, out item.name); shameUserIds.TryGetValue(pair.Key, out item.userId); shameCategories.TryGetValue(pair.Key, out item.category); shameSentiments.TryGetValue(pair.Key, out item.sentiment); item.falsePositive = shameFalsePositives.Contains(pair.Key);
                 List<string> evidence; if (shameEvidence.TryGetValue(pair.Key, out evidence)) item.evidence.AddRange(evidence);
                 data.shame.Add(item);
             }
@@ -348,7 +350,8 @@ namespace Aura
                         removedBotDossiers = true;
                         continue;
                     }
-                    shameReasons[item.key] = item.reason ?? "Нет описания"; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = savedName; shameUserIds[item.key] = item.userId ?? ""; shameCategories[item.key] = item.category ?? ""; shameEvidence[item.key] = item.evidence ?? new List<string>();
+                    if (item.falsePositive) continue;
+                    shameReasons[item.key] = item.reason ?? "Нет описания"; shameCounts[item.key] = item.count; shameDisplayNames[item.key] = savedName; shameUserIds[item.key] = item.userId ?? ""; shameCategories[item.key] = item.category ?? ""; shameSentiments[item.key] = item.sentiment ?? "unknown"; shameEvidence[item.key] = item.evidence ?? new List<string>();
                 }
                 if (removedBotDossiers) SavePersistentData();
                 recentChatMessages.Clear(); if (data.recentMessages != null) recentChatMessages.AddRange(data.recentMessages);
@@ -358,7 +361,7 @@ namespace Aura
 
         private void ClearShameCorner()
         {
-            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear();
+            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear(); shameSentiments.Clear(); shameFalsePositives.Clear();
             lastUserMessages.Clear(); repeatedUserMessages.Clear();
             SavePersistentData(); RefreshShameCorner();
             if (shameDossierPanel != null) { Destroy(shameDossierPanel); shameDossierPanel = null; }
@@ -386,7 +389,7 @@ namespace Aura
             PlayerPrefs.SetInt(SaveKey, 0); PlayerPrefs.Save();
             aura = 0; positiveWordWins = 0; negativeWordWins = 0;
             phraseCounts.Clear(); phraseDisplay.Clear(); chatterCounts.Clear(); chatterUserIds.Clear();
-            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear(); lastUserMessages.Clear(); repeatedUserMessages.Clear();
+            shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear(); shameSentiments.Clear(); shameFalsePositives.Clear(); lastUserMessages.Clear(); repeatedUserMessages.Clear();
             recentChatMessages.Clear(); moodPositive = moodNegative = moodSarcasm = moodBoredom = moodHype = moodQuestions = moodCommands = moodGreetings = moodEmotes = moodStreamerPositive = moodStreamerNegative = moodToxicity = moodMessageTotal = 0;
             accessToken = ""; twitchLogin = "";
             if (channelInput != null) channelInput.text = channel;
@@ -1923,33 +1926,21 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (show) { shameCornerPanel.transform.SetAsLastSibling(); RefreshShameCorner(); }
         }
 
-        private string BuildShameReason(string category, string message, string key)
+        private bool IsClearlyPositiveMessage(string lower)
         {
-            string[] openings = { "Сегодняшняя номинация:", "Чат заметил:", "Маленький повод задуматься:", "Экспонат дня:", "В эфире зафиксировано:", "Комиссия по странностям сообщает:", "Почётная грамота за:", "Внимание, чат:", "Причина визита в угол:", "Новый уровень чат-মагии:" };
-            string[] endings = { " Продолжай в том же духе — и табличка станет постоянной.", " Повторять необязательно, одного раза уже хватило.", " Модератору стоит присмотреться, но без поспешных выводов.", " Это не приговор, а дружеское предупреждение.", " Чат запомнил этот перформанс.", " Ещё немного — и появится персональная полочка.", " Просьба переключиться на более полезный режим.", " Сегодня без аплодисментов.", " Угол оборудован мягкой стеной и табличкой.", " Попробуй следующий заход сделать удачнее." };
-            string[] details;
-            switch (category)
-            {
-                case "link": details = new[] { "принёс непроверенную ссылку без контекста", "раздаёт ссылки, похожие на рекламу", "оставил внешний URL без объяснения", "пытается увести разговор по стороннему адресу", "принёс ссылку, которую никто не просил", "устроил мини-ярмарку неизвестных сайтов", "подкинул подозрительный адрес в чат", "считает чат доской объявлений", "забыл, что ссылки лучше согласовать с модератором", "проверяет терпение зрителей ссылочным десантом" }; break;
-                case "spam": details = new[] { "повторяет одно и то же сообщение", "устроил марафон одинаковых реплик", "заполнил эфир сообщениями без паузы", "проверяет чат на прочность флудом", "запустил бесконечный повтор одной мысли", "путает живой чат с кнопкой повтора", "отправляет слишком много сообщений подряд", "решил стать метрономом уведомлений", "засоряет ленту однотипными фразами", "поставил рекорд по повторению без нового смысла" }; break;
-                case "question": details = new[] { "задал вопрос, ответ на который только что прозвучал", "спросил без контекста и оставил загадку", "превратил очевидность в отдельный вопрос", "задал вопрос из серии «а что происходит?»", "спросил то, что видно прямо на экране", "пропустил ответ и задал вопрос повторно", "принёс вопрос без единой подсказки", "проверяет терпение ведущего простым вопросом", "спросил раньше, чем дочитал чат", "запустил квест «догадайся, что я имел в виду»" }; break;
-                default: details = new[] { "подкалывает участников без особой пользы", "пытается раскачать чат провокацией", "принёс сомнительную шутку не к месту", "подменяет обсуждение мелкими подколами", "запускает спор ради самого спора", "проверяет границы дружеского троллинга", "путает стрим с ареной для провокаций", "подкидывает колкости вместо аргументов", "устроил неловкий стендап в чате", "мешает разговору ради реакции" }; break;
-            }
-            int hash = Math.Abs((key + "|" + message).GetHashCode());
-            int a = hash % openings.Length, b = (hash / 7) % details.Length, c = (hash / 13) % endings.Length;
-            return openings[a] + " " + details[b] + "." + endings[c];
+            return ContainsAny(lower, new[] { "спасибо", "благодар", "ценю тебя", "ты лучший", "ты лучшая", "ты классный", "ты классная", "ты добрый", "ты добрая", "ты честный", "ты честная", "искренн", "поддерживаю", "люблю твои", "твои видео", "твои эфиры", "помогаешь", "помогают отвлечься", "приятно смотреть", "респект", "молодец", "красава", "♥", "❤", "❤️", "обожаю", "вдохновляешь" });
         }
 
         private string DetectShameCategory(string name, string value, string lower, string key)
         {
-            // Skip any nickname containing "bot" before checking links or spam.
-            if (!string.IsNullOrEmpty(name) && name.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0)
-                return null;
-            bool trustedBot = ContainsAny(name.ToLowerInvariant(), new[] { "nightbot", "streamelements", "moobot", "fossabot", "wizebot", "sery_bot" });
+            if (!string.IsNullOrEmpty(name) && name.IndexOf("bot", StringComparison.OrdinalIgnoreCase) >= 0) return null;
+            // A long, coherent or supportive message is not misconduct by itself.
+            if (value.Length >= 420 && IsClearlyPositiveMessage(lower)) return null;
             bool hasLink = lower.Contains("http://") || lower.Contains("https://") || lower.Contains("www.") || lower.Contains("discord.gg/");
-            if (hasLink && !trustedBot) return "link";
+            if (hasLink) return "link";
             string previous; int repeats = 0;
-            if (lastUserMessages.TryGetValue(key, out previous) && string.Equals(previous, value, StringComparison.OrdinalIgnoreCase)) repeatedUserMessages.TryGetValue(key, out repeats);
+            if (lastUserMessages.TryGetValue(key, out previous) && string.Equals(previous, value, StringComparison.OrdinalIgnoreCase))
+                repeatedUserMessages.TryGetValue(key, out repeats);
             else repeatedUserMessages[key] = 0;
             repeats++; lastUserMessages[key] = value; repeatedUserMessages[key] = repeats;
             if (repeats >= 3) return "spam";
@@ -1969,11 +1960,38 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (ContainsAny(lower, new[] { "кто со мной в дискорд", "пишите в лс", "напиши мне в личку", "го в личку", "добавь меня в друзья" })) return "offplatform";
             if (value.StartsWith("!") && value.Length > 1 && repeats >= 2) return "command";
             if (ContainsAny(lower, new[] { "kekw kekw kekw", "lul lul lul", "pog pog pog", "😂😂😂😂", "🤣🤣🤣🤣", "💀💀💀💀" })) return "emoteflood";
-            if (value.Length >= 420) return "wall";
             if (ContainsAny(lower, new[] { "копирую:", "копипаста", "copypasta", "скопировал", "вставляю текст" })) return "copy";
-            if (ContainsAny(lower, new[] { "я лучше всех", "я профессионал", "я эксперт", "как человек с опытом", "я 20 лет играю" })) return "expert";
             if (ContainsAny(lower, new[] { "это провал", "все тупые", "никто не умеет", "сейчас всех научу", "вы ничего не понимаете" })) return "provoker";
+            // Length alone deliberately never produces a Shame Corner entry.
             return null;
+        }
+
+        private string BuildShameReason(string category, string message, string key)
+        {
+            string excerpt = (message ?? "").Trim();
+            if (excerpt.Length > 110) excerpt = excerpt.Substring(0, 107) + "...";
+            switch (category)
+            {
+                case "link": return "В сообщении обнаружен внешний адрес. Проверьте, уместна ли эта ссылка: «" + excerpt + "»";
+                case "spam": return "Зафиксирован повтор одного и того же сообщения (" + (repeatedUserMessages.ContainsKey(key) ? repeatedUserMessages[key].ToString() : "несколько") + " раз): «" + excerpt + "»";
+                case "caps": return "Большая часть букв в сообщении написана заглавными: «" + excerpt + "»";
+                case "toxic": return "Обнаружена грубая или оскорбительная формулировка: «" + excerpt + "»";
+                case "promo": return "Сообщение содержит прямое продвижение стороннего канала или промокода: «" + excerpt + "»";
+                case "scam": return "Обнаружен маркер подозрительного розыгрыша или выманивания данных: «" + excerpt + "»";
+                case "copy": return "Сообщение содержит явный маркер копипасты; требуется проверка контекста: «" + excerpt + "»";
+                case "emoteflood": return "Обнаружена повторяющаяся последовательность эмотов: «" + excerpt + "»";
+                case "provoker": return "Найдена конфликтная обобщающая формулировка: «" + excerpt + "»";
+                case "bait": return "Обнаружена провокационная формулировка-вызов: «" + excerpt + "»";
+                case "harassment": return "Сообщение призывает направить негатив на другого участника: «" + excerpt + "»";
+                case "troll": return "Найден явный маркер насмешки или унижения: «" + excerpt + "»";
+                case "spoiler": return "Сообщение содержит возможный спойлер: «" + excerpt + "»";
+                case "backseat": return "Сообщение содержит настойчивые указания, как вести игру или эфир: «" + excerpt + "»";
+                case "demand": return "Обнаружено требование немедленного внимания: «" + excerpt + "»";
+                case "privilege": return "Обнаружена просьба о привилегиях или модераторском статусе: «" + excerpt + "»";
+                case "offplatform": return "Сообщение пытается перевести общение в личные сообщения или сторонний сервис: «" + excerpt + "»";
+                case "command": return "Повторяется командное сообщение: «" + excerpt + "»";
+                default: return "Сработал сигнал «" + category + "». Требуется ручная проверка сообщения: «" + excerpt + "»";
+            }
         }
 
         private void AnalyzeShameCorner(string displayName, string message, string userId)
@@ -1985,10 +2003,11 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (category == null) return;
             shameDisplayNames[key] = name; shameUserIds[key] = userId;
             int count; shameCounts.TryGetValue(key, out count); shameCounts[key] = count + 1;
-            shameCategories[key] = category; shameReasons[key] = BuildShameReason(category, value, key + count);
+            shameCategories[key] = category; shameSentiments[key] = IsClearlyPositiveMessage(value.ToLowerInvariant()) ? "positive" : "unclassified"; shameFalsePositives.Remove(key); shameReasons[key] = BuildShameReason(category, value, key);
             List<string> evidence;
             if (!shameEvidence.TryGetValue(key, out evidence)) { evidence = new List<string>(); shameEvidence[key] = evidence; }
-            evidence.Add(DateTime.Now.ToString("HH:mm:ss") + " · " + category + " · " + value);
+            string evidenceBadge, evidenceIcon; Color evidenceAccent, evidenceColor; GetShameCategoryStyle(category, out evidenceBadge, out evidenceIcon, out evidenceAccent, out evidenceColor);
+            evidence.Add(DateTime.Now.ToString("HH:mm:ss") + " · " + evidenceBadge + " · " + value);
             if (evidence.Count > 30) evidence.RemoveAt(0);
             RefreshShameCorner(); SavePersistentData();
         }
