@@ -169,6 +169,9 @@ namespace Aura
         private GameObject phrasesChatTabContent;
         private GameObject topPhrasesTabContent;
         private GameObject topChattersTabContent;
+        private GameObject topicTabContent;
+        private Image topicTabImage;
+        private Text topicSummaryText;
         private Image topPhrasesTabImage;
         private Image topChattersTabImage;
         private Text topPhrasesText;
@@ -522,14 +525,16 @@ namespace Aura
             title.color = new Color(0.72f, 0.55f, 1f);
 
             // Four tabs: connection, chat/settings, frequent phrases and active chatters.
-            MakeButton(panel.transform, "ПОДКЛ.", new Vector2(16, -58), new Vector2(126, 34), () => SetLeftTab(0));
-            MakeButton(panel.transform, "ЧАТ", new Vector2(148, -58), new Vector2(126, 34), () => SetLeftTab(1));
-            MakeButton(panel.transform, "ТОП ФРАЗ", new Vector2(280, -58), new Vector2(126, 34), () => SetLeftTab(2));
-            MakeButton(panel.transform, "ТОП ЧАТТЕРЫ", new Vector2(412, -58), new Vector2(132, 34), () => SetLeftTab(3));
+            MakeButton(panel.transform, "ПОДКЛ.", new Vector2(16, -58), new Vector2(96, 34), () => SetLeftTab(0));
+            MakeButton(panel.transform, "ЧАТ", new Vector2(116, -58), new Vector2(96, 34), () => SetLeftTab(1));
+            MakeButton(panel.transform, "ТОП ФРАЗ", new Vector2(216, -58), new Vector2(96, 34), () => SetLeftTab(2));
+            MakeButton(panel.transform, "ЧАТТЕРЫ", new Vector2(316, -58), new Vector2(96, 34), () => SetLeftTab(3));
+            MakeButton(panel.transform, "ТЕМЫ ЧАТА", new Vector2(416, -58), new Vector2(128, 34), () => SetLeftTab(4));
             connectionTabImage = panel.transform.Find("ПОДКЛ.").GetComponent<Image>();
             phrasesChatTabImage = panel.transform.Find("ЧАТ").GetComponent<Image>();
             topPhrasesTabImage = panel.transform.Find("ТОП ФРАЗ").GetComponent<Image>();
-            topChattersTabImage = panel.transform.Find("ТОП ЧАТТЕРЫ").GetComponent<Image>();
+            topChattersTabImage = panel.transform.Find("ЧАТТЕРЫ").GetComponent<Image>();
+            topicTabImage = panel.transform.Find("ТЕМЫ ЧАТА").GetComponent<Image>();
             MakeButton(panel.transform, "✦ AURA LAB · 20", new Vector2(382, -14), new Vector2(160, 34), ToggleAuraLab);
             chatMoodText = MakeText(canvasObject.transform, "НАСТРОЕНИЕ ЧАТА · ожидаем сообщения…", 12, FontStyle.Bold, new Vector2(0, 18), new Vector2(1000, 34), TextAnchor.MiddleCenter);
             chatMoodText.rectTransform.anchorMin = new Vector2(0.5f, 0);
@@ -624,6 +629,17 @@ namespace Aura
 
             topPhrasesTabContent = CreateStatsTab("Top Phrases Tab Content", "ТОП-10 ЧАСТЫХ ФРАЗ", out topPhrasesText);
             topChattersTabContent = CreateStatsTab("Top Chatters Tab Content", "ТОП-10 АКТИВНЫХ ЧАТТЕРОВ", out topChattersText);
+            topicTabContent = new GameObject("Chat Topics Tab Content", typeof(RectTransform));
+            topicTabContent.transform.SetParent(panel.transform, false);
+            var topicRoot = topicTabContent.GetComponent<RectTransform>();
+            topicRoot.anchorMin = new Vector2(0, 1); topicRoot.anchorMax = new Vector2(0, 1); topicRoot.pivot = new Vector2(0, 1);
+            topicRoot.anchoredPosition = new Vector2(0, -104); topicRoot.sizeDelta = new Vector2(560, 530);
+            var topicHeading = MakeText(topicTabContent.transform, "О ЧЁМ СЕЙЧАС ГОВОРИТ ЧАТ", 15, FontStyle.Bold, new Vector2(16, -10), new Vector2(520, 28), TextAnchor.MiddleLeft);
+            topicHeading.color = new Color(0.65f, 0.88f, 1f);
+            var topicCard = MakePanel(topicTabContent.transform, "Topic Summary Card", new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -48), new Vector2(528, 460), new Color(0.075f, 0.065f, 0.14f, 1f));
+            topicSummaryText = MakeText(topicCard.transform, "Жду сообщения чата…", 14, FontStyle.Normal, new Vector2(16, -14), new Vector2(496, 432), TextAnchor.UpperLeft);
+            topicSummaryText.horizontalOverflow = HorizontalWrapMode.Wrap; topicSummaryText.verticalOverflow = VerticalWrapMode.Overflow;
+            RefreshChatTopics();
             RefreshChatStats();
             SetLeftTab(0);
 
@@ -1613,6 +1629,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             moodMessageTotal++;
             recentChatMessages.Add(value);
             if (recentChatMessages.Count > 120) recentChatMessages.RemoveAt(0);
+            RefreshChatTopics();
             bool positive = ContainsAny(lower, new[] { "круто", "класс", "имба", "топ", "люблю", "спасибо", "молодец", "красава", "хорош", "nice", "great", "pog", "love", "супер", "легенда", "❤", "❤️", "💜" });
             bool negative = ContainsAny(lower, new[] { "плохо", "ужас", "отстой", "скучно", "надоел", "слаб", "позор", "кринж", "trash", "bad", "boring", "hate", "душно", "фу" });
             bool sarcasm = ContainsAny(lower, new[] { "ага, конечно", "ну да", "гениально", "очень смешно", "аплодисменты", "браво", "ясно-понятно", "sure", "yeah right", "клоун", "🤡", "))))", ")))))" });
@@ -1633,6 +1650,72 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (ContainsAny(lower, new[] { "привет", "здарова", "хай", "ку ", "hello", "hey", "добрый вечер", "вернулся" })) moodGreetings++;
             if (ContainsAny(lower, new[] { "тупой", "идиот", "заткнись", "сдохни", "убог", "мразь", "дебил", "fuck you", "сука", "мудак" })) moodToxicity++;
             RefreshChatMood();
+        }
+
+        private void RefreshChatTopics()
+        {
+            if (topicSummaryText == null) return;
+            if (recentChatMessages.Count == 0)
+            {
+                topicSummaryText.text = "ПОКА НЕТ ДАННЫХ\n\nПодключи чат — здесь появятся основные темы, вопросы и интересы зрителей.";
+                return;
+            }
+
+            var stop = new HashSet<string>(new[] {
+                "это", "как", "что", "так", "там", "тут", "вот", "для", "или", "если", "уже", "еще", "ещё", "просто", "очень", "тоже", "мне", "меня", "тебя", "его", "нее", "нее", "они", "она", "оно", "мы", "вы", "они", "все", "всё", "да", "нет", "ну", "не", "но", "и", "а", "я", "ты", "он", "по", "на", "за", "из", "до", "от", "же", "ли", "бы", "то", "этот", "эта", "эти", "этого", "когда", "почему", "зачем", "куда", "где", "кто", "чем", "надо", "можно", "будет", "был", "была", "были", "есть", "нету", "ага", "хаха", "ахах", "лол", "кек", "ору", "ах", "омг", "the", "and", "you", "are", "for", "that", "this", "with", "what", "why", "how", "lol", "lmao"
+            }, StringComparer.OrdinalIgnoreCase);
+            var allTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var questionTopics = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < recentChatMessages.Count; i++)
+            {
+                string message = recentChatMessages[i] ?? "";
+                string[] words = System.Text.RegularExpressions.Regex.Split(message.ToLowerInvariant(), @"[^\p{L}\p{N}_]+");
+                bool question = message.Contains("?") || message.Contains("？");
+                for (int j = 0; j < words.Length; j++)
+                {
+                    string word = words[j].Trim('_');
+                    if (word.Length < 4 || stop.Contains(word) || System.Text.RegularExpressions.Regex.IsMatch(word, @"^\d+$")) continue;
+                    int count;
+                    allTopics.TryGetValue(word, out count); allTopics[word] = count + 1;
+                    if (question) { questionTopics.TryGetValue(word, out count); questionTopics[word] = count + 1; }
+                }
+            }
+
+            var ranked = new List<KeyValuePair<string, int>>(allTopics);
+            ranked.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
+            var questions = new List<KeyValuePair<string, int>>(questionTopics);
+            questions.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
+            var output = new StringBuilder();
+            output.Append("ГЛАВНЫЕ ТЕМЫ ПОСЛЕДНИХ ").Append(recentChatMessages.Count).Append(" СООБЩЕНИЙ\n");
+            if (ranked.Count == 0) output.Append("Пока не удалось выделить устойчивые темы. Чат общается короткими репликами или эмотами.\n");
+            else
+            {
+                int limit = Math.Min(8, ranked.Count);
+                for (int i = 0; i < limit; i++)
+                    output.Append("• ").Append(ranked[i].Key).Append("  — ").Append(ranked[i].Value).Append(" упомин.\n");
+            }
+
+            output.Append("\nЧТО ИНТЕРЕСУЕТ ЗРИТЕЛЕЙ (ПО ВОПРОСАМ)\n");
+            if (questions.Count == 0) output.Append("Явных вопросов пока мало.\n");
+            else
+            {
+                int limit = Math.Min(6, questions.Count);
+                for (int i = 0; i < limit; i++)
+                    output.Append("• ").Append(questions[i].Key).Append("  — ").Append(questions[i].Value).Append(" упомин. в вопросах\n");
+            }
+
+            output.Append("\nПОСЛЕДНИЙ КОНТЕКСТ\n");
+            int shown = 0;
+            for (int i = recentChatMessages.Count - 1; i >= 0 && shown < 5; i--)
+            {
+                string sample = (recentChatMessages[i] ?? "").Replace("\r", " ").Replace("\n", " ");
+                if (sample.Length > 112) sample = sample.Substring(0, 109) + "…";
+                if (sample.Length == 0) continue;
+                output.Append("• ").Append(sample).Append("\n");
+                shown++;
+            }
+            output.Append("\nОбновляется автоматически. Темы определяются по повторяющимся словам и вопросам — это ориентир, а не полноценное понимание смысла.");
+            topicSummaryText.text = output.ToString();
         }
 
         private void RefreshChatMood()
@@ -2582,12 +2665,14 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (phrasesChatTabContent != null) phrasesChatTabContent.SetActive(selectedTab == 1);
             if (topPhrasesTabContent != null) topPhrasesTabContent.SetActive(selectedTab == 2);
             if (topChattersTabContent != null) topChattersTabContent.SetActive(selectedTab == 3);
+            if (topicTabContent != null) topicTabContent.SetActive(selectedTab == 4);
             Color active = new Color(0.55f, 0.34f, 0.88f, 1f);
             Color inactive = new Color(0.16f, 0.11f, 0.25f, 1f);
             if (connectionTabImage != null) connectionTabImage.color = selectedTab == 0 ? active : inactive;
             if (phrasesChatTabImage != null) phrasesChatTabImage.color = selectedTab == 1 ? active : inactive;
             if (topPhrasesTabImage != null) topPhrasesTabImage.color = selectedTab == 2 ? active : inactive;
             if (topChattersTabImage != null) topChattersTabImage.color = selectedTab == 3 ? active : inactive;
+            if (topicTabImage != null) topicTabImage.color = selectedTab == 4 ? active : inactive;
         }
 
         private void SetStatus(string value)
