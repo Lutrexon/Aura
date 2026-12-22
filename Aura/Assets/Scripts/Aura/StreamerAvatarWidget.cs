@@ -12,14 +12,16 @@ namespace Aura
         [SerializeField] private Image avatarImage;
         [SerializeField] private Text channelNameText;
         [SerializeField] private Text connectionStatusText;
+        [SerializeField] private Text liveStatusText;
 
         public string ChannelLogin { get; private set; }
 
-        public void Initialize(Image portrait, Text channelName, Text connectionStatus)
+        public void Initialize(Image portrait, Text channelName, Text connectionStatus, Text liveStatus)
         {
             avatarImage = portrait;
             channelNameText = channelName;
             connectionStatusText = connectionStatus;
+            liveStatusText = liveStatus;
         }
 
         public void SetChannel(string login)
@@ -36,6 +38,15 @@ namespace Aura
             connectionStatusText.color = connected
                 ? new Color(0.48f, 0.91f, 0.68f, 1f)
                 : new Color(0.72f, 0.62f, 0.92f, 1f);
+        }
+
+        public void SetLiveStatus(string value, bool isLive, bool known)
+        {
+            if (liveStatusText == null) return;
+            liveStatusText.text = string.IsNullOrEmpty(value) ? "СТАТУС НЕИЗВЕСТЕН" : value;
+            liveStatusText.color = !known
+                ? new Color(0.72f, 0.62f, 0.92f, 1f)
+                : (isLive ? new Color(0.35f, 0.95f, 0.58f, 1f) : new Color(0.72f, 0.72f, 0.82f, 1f));
         }
 
         public void SetAvatar(Sprite sprite)
