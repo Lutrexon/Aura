@@ -842,7 +842,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var result = new List<string>();
             string raw = PlayerPrefs.GetString(ChannelHistoryKey, "");
             if (string.IsNullOrEmpty(raw)) return result;
-            string[] entries = raw.Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] entries = raw.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (string entry in entries)
             {
                 string value = entry.Trim();
@@ -858,7 +858,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             history.RemoveAll(item => item.Equals(value, StringComparison.OrdinalIgnoreCase));
             history.Insert(0, value);
             if (history.Count > 20) history.RemoveRange(20, history.Count - 20);
-            PlayerPrefs.SetString(ChannelHistoryKey, string.Join("\\n", history.ToArray()));
+            PlayerPrefs.SetString(ChannelHistoryKey, string.Join("\n", history.ToArray()));
             PlayerPrefs.Save();
             if (channelHistoryPanel != null && channelHistoryPanel.activeSelf) ShowChannelHistory();
         }
@@ -1116,7 +1116,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             {
                 int equals = item.IndexOf('=');
                 if (equals < 0) continue;
-                result[item.Substring(0, equals)] = item.Substring(equals + 1).Replace("\\s", " ").Replace("\\:", ";").Replace("\\\\", "\\").Replace("\\r", "\r").Replace("\\n", "\n");
+                result[item.Substring(0, equals)] = item.Substring(equals + 1).Replace("\\s", " ").Replace("\\:", ";").Replace("\\\\", "\\").Replace("\\r", "\r").Replace("\n", "\n");
             }
             return result;
         }
