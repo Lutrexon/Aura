@@ -2073,7 +2073,6 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (excerpt.Length > 110) excerpt = excerpt.Substring(0, 107) + "...";
             switch (category)
             {
-                case "banword": badge = "БАНВОРД"; icon = "⚠"; accent = new Color(1f, 0.42f, 0.32f); badgeColor = new Color(1f, 0.68f, 0.58f); return;
                 case "banword": return "Обнаружена обсценная лексика: «" + excerpt + "»";
                 case "link": return "В сообщении обнаружен внешний адрес. Проверьте, уместна ли эта ссылка: «" + excerpt + "»";
                 case "spam": return "Зафиксирован повтор одного и того же сообщения (" + (repeatedUserMessages.ContainsKey(key) ? repeatedUserMessages[key].ToString() : "несколько") + " раз): «" + excerpt + "»";
@@ -2407,6 +2406,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             switch (category)
             {
+                case "banword": badge = "БАНВОРД"; icon = "⚠"; accent = new Color(1f, 0.42f, 0.32f); badgeColor = new Color(1f, 0.68f, 0.58f); return;
                 case "link": badge = "Ссылочник"; icon = "↗"; accent = new Color(1f, 0.62f, 0.38f); badgeColor = new Color(1f, 0.72f, 0.52f); break;
                 case "spam": badge = "Флудер"; icon = "≋"; accent = new Color(0.88f, 0.58f, 1f); badgeColor = new Color(0.88f, 0.68f, 1f); break;
                 case "caps": badge = "Капс-абьюзер"; icon = "‼"; accent = new Color(1f, 0.48f, 0.58f); badgeColor = new Color(1f, 0.66f, 0.72f); break;
