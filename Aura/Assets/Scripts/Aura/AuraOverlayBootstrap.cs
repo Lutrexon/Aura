@@ -149,6 +149,7 @@ namespace Aura
         private GameObject auraLabBackdrop;
         private RectTransform auraLabWindowRect;
         private RectTransform auraLabContentRect;
+        private RectTransform auraLabBodyRect;
         private bool auraLabMinimized;
         private Vector2 auraLabExpandedSize = new Vector2(980, 720);
         private readonly List<Image> auraLabTabImages = new List<Image>();
@@ -1315,7 +1316,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             string streamer = moodStreamerPositive + moodStreamerNegative == 0 ? "отношение к стримеру неясно" :
                 moodStreamerPositive > moodStreamerNegative ? "стримера поддерживают" :
                 moodStreamerNegative > moodStreamerPositive ? "есть критика стримера" : "отношение неоднозначное";
-            chatMoodText.text = "НАСТРОЕНИЕ: " + mood + "  ·  " + streamer + "  ·  сарказм " + moodSarcasm + "  ·  скука " + moodBoredom;
+            chatMoodText.text = "✦ НАСТРОЕНИЕ АУДИТОРИИ: " + mood + "  ·  " + streamer + "  ·  ИРОНИЯ " + moodSarcasm + "  ·  СКУКА " + moodBoredom;
             chatMoodText.color = mood == "ДОБРОЖЕЛАТЕЛЬНО" ? new Color(0.35f, 0.9f, 0.65f) :
                 mood == "НАПРЯЖЁННО" ? new Color(1f, 0.42f, 0.48f) : new Color(0.82f, 0.72f, 1f);
         }
@@ -1345,12 +1346,12 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             drag.target = auraLabWindowRect;
             drag.canvas = canvas;
 
-            auraLabContentRect = MakePanel(auraLabPanel.transform, "Aura Lab Content", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -72), new Vector2(0, 630), new Color(0, 0, 0, 0)).GetComponent<RectTransform>();
-            auraLabContentRect.anchorMin = new Vector2(0, 1); auraLabContentRect.anchorMax = new Vector2(1, 1);
-            auraLabContentRect.pivot = new Vector2(0, 1); auraLabContentRect.anchoredPosition = new Vector2(0, -72); auraLabContentRect.sizeDelta = new Vector2(0, 630);
+            auraLabBodyRect = MakePanel(auraLabPanel.transform, "Aura Lab Content", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -72), new Vector2(0, 630), new Color(0, 0, 0, 0)).GetComponent<RectTransform>();
+            auraLabBodyRect.anchorMin = new Vector2(0, 1); auraLabBodyRect.anchorMax = new Vector2(1, 1);
+            auraLabBodyRect.pivot = new Vector2(0, 1); auraLabBodyRect.anchoredPosition = new Vector2(0, -72); auraLabBodyRect.sizeDelta = new Vector2(0, -82);
 
             var navObject = new GameObject("Lab Navigation", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
-            navObject.transform.SetParent(auraLabContentRect, false);
+            navObject.transform.SetParent(auraLabBodyRect, false);
             var navRect = navObject.GetComponent<RectTransform>();
             navRect.anchorMin = new Vector2(0, 0); navRect.anchorMax = new Vector2(0, 1); navRect.pivot = new Vector2(0, 1);
             navRect.anchoredPosition = new Vector2(18, -8); navRect.sizeDelta = new Vector2(310, -16);
@@ -1384,7 +1385,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 if (label != null) { label.fontSize = 13; label.alignment = TextAnchor.MiddleLeft; label.rectTransform.offsetMin = new Vector2(12, 0); label.rectTransform.offsetMax = new Vector2(-8, 0); }
             }
 
-            var detailCard = MakePanel(auraLabContentRect.parent, "Lab Detail Card", new Vector2(0, 0), new Vector2(1, 1), new Vector2(344, -8), new Vector2(-362, -16), new Color(0.065f, 0.05f, 0.12f, 1f));
+            var detailCard = MakePanel(auraLabBodyRect, "Lab Detail Card", new Vector2(0, 0), new Vector2(1, 1), new Vector2(344, -8), new Vector2(-362, -16), new Color(0.065f, 0.05f, 0.12f, 1f));
             var detailRect = detailCard.GetComponent<RectTransform>();
             detailRect.anchorMin = new Vector2(0, 0); detailRect.anchorMax = new Vector2(1, 1); detailRect.pivot = new Vector2(0, 1);
             detailRect.anchoredPosition = new Vector2(344, -8); detailRect.sizeDelta = new Vector2(-362, -16);
@@ -1422,7 +1423,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         private void SetAuraLabMinimized(bool minimized)
         {
             auraLabMinimized = minimized;
-            if (auraLabContentRect != null) auraLabContentRect.gameObject.SetActive(!minimized);
+            if (auraLabBodyRect != null) auraLabBodyRect.gameObject.SetActive(!minimized);
             if (auraLabWindowRect != null)
             {
                 auraLabWindowRect.sizeDelta = minimized ? new Vector2(auraLabExpandedSize.x, 62) : auraLabExpandedSize;
