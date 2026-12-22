@@ -390,23 +390,19 @@ namespace Aura
 
         private void ResetAllData()
         {
-            string channel = channelInput != null ? channelInput.text : PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl);
-            string positive = auraPhraseInput != null ? auraPhraseInput.text : PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура");
-            string negative = auraRemovePhraseInput != null ? auraRemovePhraseInput.text : PlayerPrefs.GetString(AuraRemovePhraseKey, "-1000 аура");
-            _ = StopChatAsync(false);
-            PlayerPrefs.DeleteAll();
-            PlayerPrefs.SetString(ChannelKey, channel); PlayerPrefs.SetString(AuraPhraseKey, positive); PlayerPrefs.SetString(AuraRemovePhraseKey, negative);
-            PlayerPrefs.SetInt(SaveKey, 0); PlayerPrefs.Save();
+            // Reset only application statistics. Keep Twitch credentials, selected channel,
+            // phrase settings and the live IRC connection untouched.
+            PlayerPrefs.DeleteKey(PersistentDataKey);
+            PlayerPrefs.SetInt(SaveKey, 0);
+            PlayerPrefs.Save();
             aura = 0; positiveWordWins = 0; negativeWordWins = 0;
             phraseCounts.Clear(); phraseDisplay.Clear(); chatterCounts.Clear(); chatterUserIds.Clear();
             shameReasons.Clear(); shameDisplayNames.Clear(); shameUserIds.Clear(); shameCounts.Clear(); shameCategories.Clear(); shameEvidence.Clear(); shameSentiments.Clear(); shameFalsePositives.Clear(); lastUserMessages.Clear(); repeatedUserMessages.Clear();
             recentChatMessages.Clear(); moodPositive = moodNegative = moodSarcasm = moodBoredom = moodHype = moodQuestions = moodCommands = moodGreetings = moodEmotes = moodStreamerPositive = moodStreamerNegative = moodToxicity = moodMessageTotal = 0;
-            accessToken = ""; twitchLogin = "";
-            if (channelInput != null) channelInput.text = channel;
             if (resetConfirmationPanel != null) { Destroy(resetConfirmationPanel); resetConfirmationPanel = null; }
             if (shameDossierPanel != null) { Destroy(shameDossierPanel); shameDossierPanel = null; }
             RefreshAura(); RefreshWordArena(); RefreshChatStats(); RefreshShameCorner(); RefreshAuraLab();
-            SetStatus("Все данные очищены. Настройки канала и фразы сохранены; войдите в Twitch заново.");
+            SetStatus("Статистика и прогресс очищены. Подключение к Twitch и чат продолжают работать.");
         }
 
         private void Awake()
