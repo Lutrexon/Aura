@@ -74,6 +74,7 @@ namespace Aura
         private RectTransform chatRowsRoot;
         private ScrollRect chatScroll;
         private readonly Dictionary<string, Sprite> avatarCache = new Dictionary<string, Sprite>();
+        private readonly Dictionary<string, List<Image>> avatarTargets = new Dictionary<string, List<Image>>();
         private readonly HashSet<string> avatarRequests = new HashSet<string>();
         private readonly Dictionary<string, float> avatarRetryAfter = new Dictionary<string, float>();
         private Text achievementText;
@@ -135,33 +136,44 @@ namespace Aura
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
+            CreateBackdrop(canvasObject.transform);
 
-            panel = MakePanel(canvasObject.transform, "Panel", new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(560, 650), new Color(0.035f, 0.045f, 0.075f, 0.98f));
+            var topAuraPanel = MakePanel(canvasObject.transform, "Aura Counter Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -22), new Vector2(620, 112), new Color(0.055f, 0.035f, 0.13f, 0.96f));
+            var topRect = topAuraPanel.GetComponent<RectTransform>(); topRect.pivot = new Vector2(0.5f, 1f);
+            var topTitle = MakeText(topAuraPanel.transform, "✦  TWITCH AURA  ✦", 17, FontStyle.Bold, new Vector2(0, -8), new Vector2(580, 28), TextAnchor.MiddleCenter);
+            topTitle.color = new Color(0.72f, 0.62f, 1f);
+            auraText = MakeText(topAuraPanel.transform, "АУРА  0", 34, FontStyle.Bold, new Vector2(0, -38), new Vector2(580, 54), TextAnchor.MiddleCenter);
+            auraText.rectTransform.anchorMin = new Vector2(0.5f, 1f); auraText.rectTransform.anchorMax = new Vector2(0.5f, 1f); auraText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            auraCounterTransform = auraText.rectTransform;
+            MakeButton(topAuraPanel.transform, "Сбросить до 0", new Vector2(0, -90), new Vector2(150, 26), ResetAura);
+            var resetButton = topAuraPanel.transform.Find("Сбросить до 0");
+            if (resetButton != null) { var rr = resetButton.GetComponent<RectTransform>(); rr.anchorMin = new Vector2(0.5f, 1f); rr.anchorMax = new Vector2(0.5f, 1f); rr.pivot = new Vector2(0.5f, 1f); }
+
+            panel = MakePanel(canvasObject.transform, "Twitch Chat", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-285, -115), new Vector2(560, 650), new Color(0.035f, 0.045f, 0.075f, 0.97f));
+            panel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var title = MakeText(panel.transform, "AURA  /  TWITCH CHAT", 25, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
             title.color = new Color(0.72f, 0.55f, 1f);
 
-            auraText = MakeText(panel.transform, "Аура: 0", 25, FontStyle.Bold, new Vector2(16, -64), new Vector2(520, 42), TextAnchor.MiddleLeft);
-            auraCounterTransform = auraText.rectTransform;
-            MakeButton(panel.transform, "Войти через Twitch", new Vector2(16, -110), new Vector2(220, 36), BeginTwitchLogin);
-            statusText = MakeText(panel.transform, "Не авторизован", 14, FontStyle.Normal, new Vector2(246, -110), new Vector2(298, 36), TextAnchor.MiddleLeft);
-            channelInput = MakeInput(panel.transform, PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl), new Vector2(16, -154), new Vector2(370, 42));
-            MakeButton(panel.transform, "Подключить", new Vector2(396, -154), new Vector2(148, 42), StartChat);
-            MakeText(panel.transform, "Фраза для +1 ауры", 14, FontStyle.Bold, new Vector2(16, -202), new Vector2(170, 36), TextAnchor.MiddleLeft);
-            auraPhraseInput = MakeInput(panel.transform, PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура"), new Vector2(178, -202), new Vector2(208, 36));
+            MakeButton(panel.transform, "Войти через Twitch", new Vector2(16, -64), new Vector2(220, 36), BeginTwitchLogin);
+            statusText = MakeText(panel.transform, "Не авторизован", 14, FontStyle.Normal, new Vector2(246, -64), new Vector2(298, 36), TextAnchor.MiddleLeft);
+            channelInput = MakeInput(panel.transform, PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl), new Vector2(16, -108), new Vector2(370, 42));
+            MakeButton(panel.transform, "Подключить", new Vector2(396, -108), new Vector2(148, 42), StartChat);
+            MakeText(panel.transform, "Фраза для +1 ауры", 14, FontStyle.Bold, new Vector2(16, -156), new Vector2(170, 36), TextAnchor.MiddleLeft);
+            auraPhraseInput = MakeInput(panel.transform, PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура"), new Vector2(178, -156), new Vector2(208, 36));
             auraPhrase = auraPhraseInput.text;
             auraPhraseInput.onValueChanged.AddListener(value => { auraPhrase = value; PlayerPrefs.SetString(AuraPhraseKey, value); });
-            MakeText(panel.transform, "Фраза для −1 ауры", 13, FontStyle.Bold, new Vector2(16, -242), new Vector2(170, 30), TextAnchor.MiddleLeft);
-            auraRemovePhraseInput = MakeInput(panel.transform, PlayerPrefs.GetString(AuraRemovePhraseKey, "-1000 аура"), new Vector2(178, -242), new Vector2(208, 34));
+            MakeText(panel.transform, "Фраза для −1 ауры", 13, FontStyle.Bold, new Vector2(16, -196), new Vector2(170, 30), TextAnchor.MiddleLeft);
+            auraRemovePhraseInput = MakeInput(panel.transform, PlayerPrefs.GetString(AuraRemovePhraseKey, "-1000 аура"), new Vector2(178, -196), new Vector2(208, 34));
             auraRemovePhrase = auraRemovePhraseInput.text;
             auraRemovePhraseInput.onValueChanged.AddListener(value => { auraRemovePhrase = value; PlayerPrefs.SetString(AuraRemovePhraseKey, value); });
-            MakeButton(panel.transform, "Стоп", new Vector2(396, -202), new Vector2(148, 36), StopChat);
-            achievementText = MakeText(panel.transform, "", 16, FontStyle.Bold, new Vector2(16, -282), new Vector2(520, 26), TextAnchor.MiddleLeft);
-            MakeText(panel.transform, "СООБЩЕНИЯ ЧАТА", 15, FontStyle.Bold, new Vector2(16, -312), new Vector2(520, 28), TextAnchor.MiddleLeft);
+            MakeButton(panel.transform, "Стоп", new Vector2(396, -156), new Vector2(148, 36), StopChat);
+            achievementText = MakeText(panel.transform, "", 16, FontStyle.Bold, new Vector2(16, -238), new Vector2(520, 26), TextAnchor.MiddleLeft);
+            MakeText(panel.transform, "СООБЩЕНИЯ ЧАТА", 15, FontStyle.Bold, new Vector2(16, -268), new Vector2(520, 28), TextAnchor.MiddleLeft);
             var scrollObject = new GameObject("Chat Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
             scrollObject.transform.SetParent(panel.transform, false);
             var scrollRect = scrollObject.GetComponent<RectTransform>();
             scrollRect.anchorMin = new Vector2(0, 1); scrollRect.anchorMax = new Vector2(0, 1); scrollRect.pivot = new Vector2(0, 1);
-            scrollRect.anchoredPosition = new Vector2(16, -346); scrollRect.sizeDelta = new Vector2(520, 274);
+            scrollRect.anchoredPosition = new Vector2(16, -302); scrollRect.sizeDelta = new Vector2(520, 318);
             scrollObject.GetComponent<Image>().color = new Color(0.08f, 0.085f, 0.12f, 1f);
             scrollObject.GetComponent<Mask>().showMaskGraphic = false;
             var contentObject = new GameObject("Messages", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
@@ -174,9 +186,10 @@ namespace Aura
             contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             chatScroll = scrollObject.GetComponent<ScrollRect>();
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
-            MakeText(panel.transform, "F1 — скрыть/показать панель. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
+            MakeText(panel.transform, "F1 — скрыть/показать чат. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
 
-            var evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(520, 650), new Color(0.025f, 0.018f, 0.075f, 0.94f));
+            var evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(285, -115), new Vector2(520, 650), new Color(0.025f, 0.018f, 0.075f, 0.97f));
+            evolutionPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
@@ -188,6 +201,55 @@ namespace Aura
             auraNoticeText.rectTransform.pivot = new Vector2(0.5f, 1f);
             auraNoticeText.rectTransform.anchoredPosition = new Vector2(0, -18);
             auraNoticeText.gameObject.SetActive(false);
+        }
+
+        private void CreateBackdrop(Transform parent)
+        {
+            var backgroundObject = new GameObject("Aura Nebula Background", typeof(RectTransform), typeof(Image));
+            backgroundObject.transform.SetParent(parent, false);
+            backgroundObject.transform.SetAsFirstSibling();
+            var backgroundRect = backgroundObject.GetComponent<RectTransform>();
+            backgroundRect.anchorMin = Vector2.zero; backgroundRect.anchorMax = Vector2.one;
+            backgroundRect.offsetMin = Vector2.zero; backgroundRect.offsetMax = Vector2.zero;
+            var texture = new Texture2D(256, 256, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            for (int y = 0; y < 256; y++)
+            for (int x = 0; x < 256; x++)
+            {
+                float nx = x / 255f, ny = y / 255f;
+                float glow = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(nx, ny), new Vector2(0.52f, 0.58f)) * 1.15f);
+                float sideGlow = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(nx, ny), new Vector2(0.12f, 0.22f)) * 1.5f);
+                Color color = Color.Lerp(new Color(0.008f, 0.012f, 0.035f), new Color(0.075f, 0.025f, 0.16f), glow * 0.7f);
+                color = Color.Lerp(color, new Color(0.02f, 0.12f, 0.2f), sideGlow * 0.28f);
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+            texture.Apply();
+            backgroundObject.GetComponent<Image>().sprite = Sprite.Create(texture, new Rect(0, 0, 256, 256), new Vector2(0.5f, 0.5f));
+            backgroundObject.GetComponent<Image>().raycastTarget = false;
+            var glowTexture = new Texture2D(128, 128, TextureFormat.RGBA32, false);
+            glowTexture.wrapMode = TextureWrapMode.Clamp;
+            for (int y = 0; y < 128; y++)
+            for (int x = 0; x < 128; x++)
+            {
+                float distance = Vector2.Distance(new Vector2(x / 127f, y / 127f), new Vector2(0.5f, 0.5f)) * 2f;
+                float alpha = Mathf.Pow(Mathf.Clamp01(1f - distance), 2.2f) * 0.34f;
+                glowTexture.SetPixel(x, y, new Color(0.48f, 0.22f, 1f, alpha));
+            }
+            glowTexture.Apply();
+            Sprite glowSprite = Sprite.Create(glowTexture, new Rect(0, 0, 128, 128), new Vector2(0.5f, 0.5f));
+            AddBackdropGlow(parent, glowSprite, new Vector2(0.18f, 0.72f), new Vector2(560, 560));
+            AddBackdropGlow(parent, glowSprite, new Vector2(0.82f, 0.28f), new Vector2(680, 680));
+        }
+
+        private void AddBackdropGlow(Transform parent, Sprite sprite, Vector2 anchor, Vector2 size)
+        {
+            var glow = new GameObject("Ambient Aura Glow", typeof(RectTransform), typeof(Image));
+            glow.transform.SetParent(parent, false);
+            var rect = glow.GetComponent<RectTransform>();
+            rect.anchorMin = anchor; rect.anchorMax = anchor; rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            var image = glow.GetComponent<Image>(); image.sprite = sprite; image.color = Color.white; image.raycastTarget = false;
         }
 
         private void EnsureEventSystem()
@@ -549,9 +611,19 @@ namespace Aura
             var avatarObject = new GameObject("Avatar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             avatarObject.transform.SetParent(row.transform, false);
             var avatarLayout = avatarObject.GetComponent<LayoutElement>(); avatarLayout.minWidth = 34; avatarLayout.minHeight = 34; avatarLayout.preferredWidth = 34; avatarLayout.preferredHeight = 34;
-            avatarObject.GetComponent<Image>().color = Color.white;
+            var avatarImage = avatarObject.GetComponent<Image>();
+            avatarImage.color = new Color(0.24f, 0.16f, 0.38f, 1f);
+            avatarImage.preserveAspect = true;
             if (!string.IsNullOrEmpty(userId) && avatarCache.ContainsKey(userId))
-                avatarObject.GetComponent<Image>().sprite = avatarCache[userId];
+            {
+                avatarImage.sprite = avatarCache[userId];
+                avatarImage.color = Color.white;
+            }
+            else if (!string.IsNullOrEmpty(userId))
+            {
+                if (!avatarTargets.ContainsKey(userId)) avatarTargets[userId] = new List<Image>();
+                avatarTargets[userId].Add(avatarImage);
+            }
             var textObject = new GameObject("Message", typeof(RectTransform), typeof(Text), typeof(LayoutElement));
             textObject.transform.SetParent(row.transform, false);
             var messageText = textObject.GetComponent<Text>();
@@ -568,7 +640,7 @@ namespace Aura
                 if (!avatarRetryAfter.TryGetValue(userId, out retryAt) || Time.unscaledTime >= retryAt)
                 {
                     avatarRequests.Add(userId);
-                    _ = LoadAvatar(userId, avatarObject.GetComponent<Image>());
+                    _ = LoadAvatar(userId, avatarImage);
                 }
             }
             if (chatRowsRoot.childCount > 60) Destroy(chatRowsRoot.GetChild(0).gameObject);
@@ -595,10 +667,21 @@ namespace Aura
                         var texture = DownloadHandlerTexture.GetContent(imageRequest);
                         var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
                         avatarCache[userId] = sprite;
-                        if (target != null)
+                        List<Image> waitingImages;
+                        if (avatarTargets.TryGetValue(userId, out waitingImages))
                         {
-                            target.color = Color.white;
+                            foreach (var image in waitingImages)
+                            {
+                                if (image == null) continue;
+                                image.sprite = sprite;
+                                image.color = Color.white;
+                            }
+                            avatarTargets.Remove(userId);
+                        }
+                        else if (target != null)
+                        {
                             target.sprite = sprite;
+                            target.color = Color.white;
                         }
                     }
                 }
@@ -627,6 +710,19 @@ namespace Aura
                 achievementText.text = "Достижение: " + aura + " ауры!";
                 SetStatus("Новое достижение разблокировано!");
             }
+        }
+
+        private void ResetAura()
+        {
+            aura = 0;
+            PlayerPrefs.SetInt(SaveKey, 0);
+            PlayerPrefs.Save();
+            RefreshAura();
+            if (auraAnimation != null) StopCoroutine(auraAnimation);
+            auraAnimation = null;
+            if (auraNoticeText != null) auraNoticeText.gameObject.SetActive(false);
+            if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
+            SetStatus("Аура сброшена до 0.");
         }
 
         private void RemoveAura()
