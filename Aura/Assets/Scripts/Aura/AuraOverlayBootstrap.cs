@@ -663,7 +663,7 @@ namespace Aura
                 float spring = 1f + Mathf.Sin(t * Mathf.PI * 3f) * (1f - t) * 0.28f;
                 notice.localScale = Vector3.one * (0.65f + 0.35f * Mathf.Sin(Mathf.Clamp01(t * 1.8f) * Mathf.PI * 0.5f)) * spring;
                 notice.anchoredPosition = new Vector2(0, -18 + (gained ? 54f : 22f) * t);
-                notice.color = new Color(notice.color.r, notice.color.g, notice.color.b, 1f - t * t);
+                auraNoticeText.color = new Color(auraNoticeText.color.r, auraNoticeText.color.g, auraNoticeText.color.b, 1f - t * t);
                 if (counter != null)
                 {
                     float pulse = 1f + Mathf.Sin(t * Mathf.PI * 4f) * 0.12f * (1f - t);
