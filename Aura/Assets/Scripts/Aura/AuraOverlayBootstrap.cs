@@ -192,7 +192,7 @@ namespace Aura
             scaler.referenceResolution = new Vector2(1920, 1080);
             CreateBackdrop(canvasObject.transform);
 
-            var topAuraPanel = MakePanel(canvasObject.transform, "Aura Counter Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -22), new Vector2(620, 112), new Color(0.055f, 0.035f, 0.13f, 0.96f));
+            var topAuraPanel = MakePanel(canvasObject.transform, "Aura Counter Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -22), new Vector2(620, 112), new Color(0.039f, 0.039f, 0.071f, 0.98f));
             var topRect = topAuraPanel.GetComponent<RectTransform>(); topRect.pivot = new Vector2(0.5f, 1f);
             var topTitle = MakeText(topAuraPanel.transform, "✦  TWITCH AURA  ✦", 17, FontStyle.Bold, new Vector2(0, -8), new Vector2(580, 28), TextAnchor.MiddleCenter);
             topTitle.rectTransform.anchorMin = new Vector2(0.5f, 1f); topTitle.rectTransform.anchorMax = new Vector2(0.5f, 1f); topTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -204,7 +204,7 @@ namespace Aura
             var resetButton = topAuraPanel.transform.Find("Сбросить до 0");
             if (resetButton != null) { var rr = resetButton.GetComponent<RectTransform>(); rr.anchorMin = new Vector2(0.5f, 1f); rr.anchorMax = new Vector2(0.5f, 1f); rr.pivot = new Vector2(0.5f, 1f); }
 
-            panel = MakePanel(canvasObject.transform, "Twitch Chat", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-285, -115), new Vector2(560, 650), new Color(0.035f, 0.045f, 0.075f, 0.97f));
+            panel = MakePanel(canvasObject.transform, "Twitch Chat", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-285, -115), new Vector2(560, 650), new Color(0.051f, 0.039f, 0.102f, 0.98f));
             panel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var title = MakeText(panel.transform, "AURA  /  TWITCH CHAT", 25, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
             title.color = new Color(0.72f, 0.55f, 1f);
@@ -245,7 +245,7 @@ namespace Aura
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(panel.transform, "F1 — скрыть/показать чат. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
 
-            evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(285, -115), new Vector2(520, 650), new Color(0.025f, 0.018f, 0.075f, 0.97f));
+            evolutionPanel = MakePanel(canvasObject.transform, "Aura Evolution", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(285, -115), new Vector2(520, 650), new Color(0.051f, 0.039f, 0.102f, 0.98f));
             evolutionPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
@@ -264,7 +264,7 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
             progressFillRect.offsetMin = Vector2.zero; progressFillRect.offsetMax = Vector2.zero;
             auraProgressFill = progressFillObject.GetComponent<Image>();
             auraProgressFill.type = Image.Type.Filled; auraProgressFill.fillMethod = Image.FillMethod.Horizontal; auraProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
-            auraProgressFill.fillAmount = 0f; auraProgressFill.color = new Color(0.45f, 0.22f, 1f, 1f);
+            auraProgressFill.fillAmount = 0f; auraProgressFill.color = new Color(0.545f, 0.361f, 0.965f, 1f);
             auraProgressText = MakeText(evolutionPanel.transform, "0 / 10 XP до следующего ранга", 12, FontStyle.Bold, new Vector2(18, -304), new Vector2(484, 22), TextAnchor.MiddleCenter);
 
         }
