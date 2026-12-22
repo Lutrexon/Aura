@@ -1943,6 +1943,43 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             Canvas.ForceUpdateCanvases();
         }
 
+        private void OpenShameDossier(string key)
+        {
+            if (shameCornerPanel == null || !shameReasons.ContainsKey(key)) return;
+            if (shameDossierPanel != null) Destroy(shameDossierPanel);
+            shameDossierPanel = MakePanel(shameCornerPanel.transform, "Shame Dossier", Vector2.zero, Vector2.one, new Vector2(34, 34), new Vector2(-34, -34), new Color(0.055f, 0.025f, 0.075f, 0.99f));
+            shameDossierPanel.transform.SetAsLastSibling();
+            string category, nick; shameCategories.TryGetValue(key, out category); shameDisplayNames.TryGetValue(key, out nick);
+            string badge, icon; Color accent, badgeColor; GetShameCategoryStyle(category, out badge, out icon, out accent, out badgeColor);
+            MakeText(shameDossierPanel.transform, "ДОСЬЕ НАРУШИТЕЛЯ", 22, FontStyle.Bold, new Vector2(24, -18), new Vector2(650, 38), TextAnchor.MiddleLeft).color = new Color(1f, 0.68f, 0.76f);
+            MakeText(shameDossierPanel.transform, nick + "  ·  " + badge, 17, FontStyle.Bold, new Vector2(26, -68), new Vector2(650, 30), TextAnchor.MiddleLeft).color = badgeColor;
+            MakeText(shameDossierPanel.transform, "Зафиксировано эпизодов: " + shameCounts[key] + " · Шуточная доска · не бан-лист · возможны ошибки", 11, FontStyle.Italic, new Vector2(26, -104), new Vector2(790, 26), TextAnchor.MiddleLeft).color = new Color(0.76f, 0.68f, 0.78f);
+            MakeText(shameDossierPanel.transform, "ЗА ЧТО ОН ЗДЕСЬ", 13, FontStyle.Bold, new Vector2(26, -148), new Vector2(400, 24), TextAnchor.MiddleLeft).color = accent;
+            MakeText(shameDossierPanel.transform, "• " + shameReasons[key] + "\n• Категория сигнала: " + badge + "\n• Повторных отметок: " + shameCounts[key], 12, FontStyle.Normal, new Vector2(28, -176), new Vector2(790, 78), TextAnchor.UpperLeft).color = new Color(0.88f, 0.82f, 0.89f);
+            MakeText(shameDossierPanel.transform, "УЛИКИ / СООБЩЕНИЯ", 13, FontStyle.Bold, new Vector2(26, -264), new Vector2(400, 24), TextAnchor.MiddleLeft).color = accent;
+            var viewportObject = new GameObject("Evidence Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect)); viewportObject.transform.SetParent(shameDossierPanel.transform, false);
+            var viewport = viewportObject.GetComponent<RectTransform>(); viewport.anchorMin = Vector2.zero; viewport.anchorMax = Vector2.one; viewport.offsetMin = new Vector2(24, 76); viewport.offsetMax = new Vector2(-24, -300);
+            viewportObject.GetComponent<Image>().color = new Color(0.08f, 0.045f, 0.095f, 1f);
+            var contentObject = new GameObject("Evidence Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter)); contentObject.transform.SetParent(viewportObject.transform, false);
+            var contentRect = contentObject.GetComponent<RectTransform>(); contentRect.anchorMin = new Vector2(0, 1); contentRect.anchorMax = new Vector2(1, 1); contentRect.pivot = new Vector2(0.5f, 1); contentRect.sizeDelta = Vector2.zero;
+            var layout = contentObject.GetComponent<VerticalLayoutGroup>(); layout.padding = new RectOffset(12, 12, 12, 12); layout.spacing = 8; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = false;
+            contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = viewportObject.GetComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = contentRect; scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
+            List<string> entries; if (shameEvidence.TryGetValue(key, out entries))
+            {
+                for (int i = entries.Count - 1; i >= 0; i--)
+                {
+                    var quote = MakeText(contentObject.transform, "“" + entries[i] + "”", 12, FontStyle.Normal, Vector2.zero, new Vector2(720, 48), TextAnchor.UpperLeft);
+                    quote.color = new Color(0.91f, 0.84f, 0.91f); quote.horizontalOverflow = HorizontalWrapMode.Wrap; quote.verticalOverflow = VerticalWrapMode.Overflow;
+                    var element = quote.gameObject.AddComponent<LayoutElement>(); element.minHeight = 42; element.preferredHeight = 48; element.flexibleWidth = 1;
+                    var outline = quote.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(accent.r, accent.g, accent.b, 0.45f); outline.effectDistance = new Vector2(1, -1);
+                }
+            }
+            MakeButton(shameDossierPanel.transform, "← НАЗАД", new Vector2(26, 22), new Vector2(150, 38), () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
+            var close = MakeButton(shameDossierPanel.transform, "×", Vector2.zero, new Vector2(42, 40), () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
+            var closeRect = close.GetComponent<RectTransform>(); closeRect.anchorMin = new Vector2(1, 1); closeRect.anchorMax = new Vector2(1, 1); closeRect.pivot = new Vector2(1, 1); closeRect.anchoredPosition = new Vector2(-14, -12);
+        }
+
         private void GetShameCategoryStyle(string category, out string badge, out string icon, out Color accent, out Color badgeColor)
         {
             switch (category)
