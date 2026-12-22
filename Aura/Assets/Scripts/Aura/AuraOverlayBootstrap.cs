@@ -2045,37 +2045,187 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
         {
             if (shameCornerPanel == null || !shameReasons.ContainsKey(key)) return;
             if (shameDossierPanel != null) Destroy(shameDossierPanel);
-            shameDossierPanel = MakePanel(shameCornerPanel.transform, "Shame Dossier", Vector2.zero, Vector2.one, new Vector2(34, 34), new Vector2(-34, -34), new Color(0.055f, 0.025f, 0.075f, 0.99f));
+
+            string category, nick;
+            shameCategories.TryGetValue(key, out category);
+            shameDisplayNames.TryGetValue(key, out nick);
+            string badge, icon;
+            Color accent, badgeColor;
+            GetShameCategoryStyle(category, out badge, out icon, out accent, out badgeColor);
+
+            // Full-screen modal scrim isolates the dossier from every Shame Corner control behind it.
+            Transform modalParent = canvas != null ? canvas.transform : shameCornerPanel.transform.parent;
+            shameDossierPanel = MakePanel(modalParent, "Shame Dossier Modal", Vector2.zero, Vector2.one,
+                Vector2.zero, Vector2.zero, new Color(0.012f, 0.008f, 0.025f, 0.82f));
+            var scrimRect = shameDossierPanel.GetComponent<RectTransform>();
+            scrimRect.offsetMin = Vector2.zero;
+            scrimRect.offsetMax = Vector2.zero;
             shameDossierPanel.transform.SetAsLastSibling();
-            string category, nick; shameCategories.TryGetValue(key, out category); shameDisplayNames.TryGetValue(key, out nick);
-            string badge, icon; Color accent, badgeColor; GetShameCategoryStyle(category, out badge, out icon, out accent, out badgeColor);
-            MakeText(shameDossierPanel.transform, "ДОСЬЕ НАРУШИТЕЛЯ", 22, FontStyle.Bold, new Vector2(24, -18), new Vector2(650, 38), TextAnchor.MiddleLeft).color = new Color(1f, 0.68f, 0.76f);
-            MakeText(shameDossierPanel.transform, nick + "  ·  " + badge, 17, FontStyle.Bold, new Vector2(26, -68), new Vector2(650, 30), TextAnchor.MiddleLeft).color = badgeColor;
-            MakeText(shameDossierPanel.transform, "Зафиксировано эпизодов: " + shameCounts[key] + " · Шуточная доска · не бан-лист · возможны ошибки", 11, FontStyle.Italic, new Vector2(26, -104), new Vector2(790, 26), TextAnchor.MiddleLeft).color = new Color(0.76f, 0.68f, 0.78f);
-            MakeText(shameDossierPanel.transform, "ЗА ЧТО ОН ЗДЕСЬ", 13, FontStyle.Bold, new Vector2(26, -148), new Vector2(400, 24), TextAnchor.MiddleLeft).color = accent;
-            MakeText(shameDossierPanel.transform, "• " + shameReasons[key] + "\n• Категория сигнала: " + badge + "\n• Повторных отметок: " + shameCounts[key], 12, FontStyle.Normal, new Vector2(28, -176), new Vector2(790, 78), TextAnchor.UpperLeft).color = new Color(0.88f, 0.82f, 0.89f);
-            MakeText(shameDossierPanel.transform, "УЛИКИ / СООБЩЕНИЯ", 13, FontStyle.Bold, new Vector2(26, -264), new Vector2(400, 24), TextAnchor.MiddleLeft).color = accent;
-            var viewportObject = new GameObject("Evidence Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect)); viewportObject.transform.SetParent(shameDossierPanel.transform, false);
-            var viewport = viewportObject.GetComponent<RectTransform>(); viewport.anchorMin = Vector2.zero; viewport.anchorMax = Vector2.one; viewport.offsetMin = new Vector2(24, 76); viewport.offsetMax = new Vector2(-24, -300);
-            viewportObject.GetComponent<Image>().color = new Color(0.08f, 0.045f, 0.095f, 1f);
-            var contentObject = new GameObject("Evidence Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter)); contentObject.transform.SetParent(viewportObject.transform, false);
-            var contentRect = contentObject.GetComponent<RectTransform>(); contentRect.anchorMin = new Vector2(0, 1); contentRect.anchorMax = new Vector2(1, 1); contentRect.pivot = new Vector2(0.5f, 1); contentRect.sizeDelta = Vector2.zero;
-            var layout = contentObject.GetComponent<VerticalLayoutGroup>(); layout.padding = new RectOffset(12, 12, 12, 12); layout.spacing = 8; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = false;
+            var scrimImage = shameDossierPanel.GetComponent<Image>();
+            scrimImage.raycastTarget = true;
+
+            var panel = MakePanel(shameDossierPanel.transform, "Dossier Panel", Vector2.zero, Vector2.one,
+                new Vector2(36, -36), new Vector2(-72, -72), new Color(0.075f, 0.055f, 0.105f, 1f));
+            var panelRect = panel.GetComponent<RectTransform>();
+            panelRect.anchorMin = Vector2.zero;
+            panelRect.anchorMax = Vector2.one;
+            panelRect.offsetMin = new Vector2(36, 36);
+            panelRect.offsetMax = new Vector2(-36, -36);
+            panel.GetComponent<Image>().raycastTarget = true;
+
+            // Header: back, title and close are laid out in one predictable row.
+            var header = MakePanel(panel.transform, "Dossier Header", new Vector2(0, 1), new Vector2(1, 1),
+                Vector2.zero, new Vector2(0, 62), new Color(0.105f, 0.075f, 0.15f, 1f));
+            var headerRect = header.GetComponent<RectTransform>();
+            headerRect.anchorMin = new Vector2(0, 1); headerRect.anchorMax = new Vector2(1, 1);
+            headerRect.pivot = new Vector2(0, 1); headerRect.anchoredPosition = Vector2.zero; headerRect.sizeDelta = new Vector2(0, 62);
+            var back = MakeButton(header.transform, "← НАЗАД", new Vector2(16, -12), new Vector2(112, 38),
+                () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
+            back.GetComponent<Image>().color = new Color(0.24f, 0.15f, 0.34f, 1f);
+            var heading = MakeText(header.transform, "ДОСЬЕ НАРУШИТЕЛЯ", new Vector2(144, -10), new Vector2(500, 42), TextAnchor.MiddleLeft);
+            heading.fontSize = 21; heading.fontStyle = FontStyle.Bold; heading.color = new Color(0.96f, 0.94f, 1f);
+            var close = MakeButton(header.transform, "×", Vector2.zero, new Vector2(42, 38),
+                () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
+            var closeRect = close.GetComponent<RectTransform>();
+            closeRect.anchorMin = new Vector2(1, 1); closeRect.anchorMax = new Vector2(1, 1);
+            closeRect.pivot = new Vector2(1, 1); closeRect.anchoredPosition = new Vector2(-14, -12);
+            close.GetComponent<Image>().color = new Color(0.32f, 0.12f, 0.22f, 1f);
+
+            // Profile block.
+            var profile = MakePanel(panel.transform, "Profile Card", new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(16, -78), new Vector2(-32, 82), new Color(0.105f, 0.078f, 0.15f, 1f));
+            var profileRect = profile.GetComponent<RectTransform>();
+            profileRect.anchorMin = new Vector2(0, 1); profileRect.anchorMax = new Vector2(1, 1);
+            profileRect.pivot = new Vector2(0, 1); profileRect.anchoredPosition = new Vector2(16, -78); profileRect.sizeDelta = new Vector2(-32, 82);
+            var avatarSlot = new GameObject("Profile Avatar", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            avatarSlot.transform.SetParent(profile.transform, false);
+            var avatarRect = avatarSlot.GetComponent<RectTransform>();
+            avatarRect.anchorMin = new Vector2(0, 0.5f); avatarRect.anchorMax = new Vector2(0, 0.5f);
+            avatarRect.pivot = new Vector2(0, 0.5f); avatarRect.anchoredPosition = new Vector2(14, 0); avatarRect.sizeDelta = new Vector2(58, 58);
+            avatarSlot.GetComponent<Image>().color = new Color(0.22f, 0.15f, 0.28f, 1f);
+            var avatarImageObject = new GameObject("Avatar Image", typeof(RectTransform), typeof(Image));
+            avatarImageObject.transform.SetParent(avatarSlot.transform, false);
+            var avatarImageRect = avatarImageObject.GetComponent<RectTransform>();
+            avatarImageRect.anchorMin = Vector2.zero; avatarImageRect.anchorMax = Vector2.one;
+            avatarImageRect.offsetMin = Vector2.zero; avatarImageRect.offsetMax = Vector2.zero;
+            var avatarImage = avatarImageObject.GetComponent<Image>(); avatarImage.preserveAspect = true;
+            string userId;
+            shameUserIds.TryGetValue(key, out userId);
+            if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatarImage);
+
+            var name = MakeText(profile.transform, string.IsNullOrEmpty(nick) ? "Неизвестный зритель" : nick,
+                20, FontStyle.Bold, new Vector2(88, -12), new Vector2(420, 30), TextAnchor.MiddleLeft);
+            name.color = new Color(0.96f, 0.95f, 1f);
+            var archetype = MakePanel(profile.transform, "Archetype Badge", new Vector2(0, 1), new Vector2(0, 1),
+                new Vector2(88, -46), new Vector2(180, 25), new Color(accent.r * 0.22f, accent.g * 0.22f, accent.b * 0.22f, 1f));
+            var archetypeText = MakeText(archetype.transform, icon + "  " + badge, 12, FontStyle.Bold,
+                new Vector2(8, -1), new Vector2(164, 23), TextAnchor.MiddleLeft);
+            archetypeText.color = badgeColor;
+            var countLabel = MakeText(profile.transform, "ЭПИЗОДОВ: " + shameCounts[key], 11, FontStyle.Bold,
+                new Vector2(0, -26), new Vector2(220, 24), TextAnchor.MiddleRight);
+            countLabel.rectTransform.anchorMin = new Vector2(1, 0.5f);
+            countLabel.rectTransform.anchorMax = new Vector2(1, 0.5f);
+            countLabel.rectTransform.pivot = new Vector2(1, 0.5f);
+            countLabel.rectTransform.anchoredPosition = new Vector2(-18, 0);
+            countLabel.color = new Color(0.73f, 0.70f, 0.82f);
+
+            var reasonTitle = MakeText(panel.transform, "ЗА ЧТО ОН ЗДЕСЬ", 13, FontStyle.Bold,
+                new Vector2(18, -174), new Vector2(300, 22), TextAnchor.MiddleLeft);
+            reasonTitle.color = accent;
+            var reasonCard = MakePanel(panel.transform, "Reason Card", new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(16, -202), new Vector2(-32, 104), new Color(0.105f, 0.078f, 0.15f, 1f));
+            var reasonRect = reasonCard.GetComponent<RectTransform>();
+            reasonRect.anchorMin = new Vector2(0, 1); reasonRect.anchorMax = new Vector2(1, 1);
+            reasonRect.pivot = new Vector2(0, 1); reasonRect.anchoredPosition = new Vector2(16, -202); reasonRect.sizeDelta = new Vector2(-32, 104);
+            var reasonCaption = MakeText(reasonCard.transform, "ПРИЧИНА ВИЗИТА", 10, FontStyle.Bold,
+                new Vector2(14, -10), new Vector2(180, 18), TextAnchor.MiddleLeft);
+            reasonCaption.color = new Color(0.70f, 0.68f, 0.80f);
+            var reasonText = MakeText(reasonCard.transform, shameReasons[key], 14, FontStyle.Normal,
+                new Vector2(14, -31), new Vector2(700, 42), TextAnchor.UpperLeft);
+            reasonText.color = new Color(0.95f, 0.94f, 0.99f);
+            reasonText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            reasonText.verticalOverflow = VerticalWrapMode.Truncate;
+            var signalLabel = MakeText(reasonCard.transform, "СИГНАЛ: " + badge, 11, FontStyle.Bold,
+                new Vector2(14, -78), new Vector2(280, 20), TextAnchor.MiddleLeft);
+            signalLabel.color = badgeColor;
+            var repeatLabel = MakeText(reasonCard.transform, "ПОВТОРНЫХ ОТМЕТОК: " + shameCounts[key], 11, FontStyle.Bold,
+                new Vector2(320, -78), new Vector2(280, 20), TextAnchor.MiddleLeft);
+            repeatLabel.color = new Color(0.82f, 0.79f, 0.91f);
+
+            var evidenceTitle = MakeText(panel.transform, "УЛИКИ / СООБЩЕНИЯ", 13, FontStyle.Bold,
+                new Vector2(18, -322), new Vector2(400, 22), TextAnchor.MiddleLeft);
+            evidenceTitle.color = accent;
+            var viewportObject = new GameObject("Evidence Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            viewportObject.transform.SetParent(panel.transform, false);
+            var viewport = viewportObject.GetComponent<RectTransform>();
+            viewport.anchorMin = Vector2.zero; viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(16, 16); viewport.offsetMax = new Vector2(-16, -352);
+            viewportObject.GetComponent<Image>().color = new Color(0.045f, 0.035f, 0.075f, 1f);
+            var contentObject = new GameObject("Evidence Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObject.transform.SetParent(viewportObject.transform, false);
+            var contentRect = contentObject.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0, 1); contentRect.anchorMax = new Vector2(1, 1);
+            contentRect.pivot = new Vector2(0.5f, 1); contentRect.sizeDelta = Vector2.zero;
+            var layout = contentObject.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(12, 12, 12, 12); layout.spacing = 12;
+            layout.childControlWidth = true; layout.childControlHeight = true;
+            layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
             contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll = viewportObject.GetComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = contentRect; scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 24f; scroll.movementType = ScrollRect.MovementType.Clamped;
-            List<string> entries; if (shameEvidence.TryGetValue(key, out entries))
+            var scroll = viewportObject.GetComponent<ScrollRect>();
+            scroll.viewport = viewport; scroll.content = contentRect; scroll.horizontal = false;
+            scroll.vertical = true; scroll.scrollSensitivity = 42f; scroll.movementType = ScrollRect.MovementType.Clamped;
+
+            List<string> entries;
+            if (shameEvidence.TryGetValue(key, out entries) && entries.Count > 0)
             {
                 for (int i = entries.Count - 1; i >= 0; i--)
                 {
-                    var quote = MakeText(contentObject.transform, "“" + entries[i] + "”", 12, FontStyle.Normal, Vector2.zero, new Vector2(720, 48), TextAnchor.UpperLeft);
-                    quote.color = new Color(0.91f, 0.84f, 0.91f); quote.horizontalOverflow = HorizontalWrapMode.Wrap; quote.verticalOverflow = VerticalWrapMode.Overflow;
-                    var element = quote.gameObject.AddComponent<LayoutElement>(); element.minHeight = 42; element.preferredHeight = 48; element.flexibleWidth = 1;
-                    var outline = quote.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(accent.r, accent.g, accent.b, 0.45f); outline.effectDistance = new Vector2(1, -1);
+                    string raw = entries[i] ?? "";
+                    string[] parts = raw.Split(new[] { " · " }, 3, StringSplitOptions.None);
+                    string time = parts.Length > 0 ? parts[0] : "";
+                    string signal = parts.Length > 1 ? parts[1] : badge;
+                    string message = parts.Length > 2 ? parts[2] : raw;
+                    Color cardAccent = accent;
+                    var evidenceCard = new GameObject("Evidence Card " + i, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                    evidenceCard.transform.SetParent(contentObject.transform, false);
+                    evidenceCard.GetComponent<Image>().color = new Color(0.105f, 0.078f, 0.15f, 1f);
+                    var cardLayout = evidenceCard.GetComponent<HorizontalLayoutGroup>();
+                    cardLayout.padding = new RectOffset(0, 12, 10, 10); cardLayout.spacing = 0;
+                    cardLayout.childControlWidth = true; cardLayout.childControlHeight = true;
+                    cardLayout.childForceExpandWidth = false; cardLayout.childForceExpandHeight = false;
+                    var cardElement = evidenceCard.GetComponent<LayoutElement>();
+                    cardElement.minHeight = 82; cardElement.preferredHeight = 82; cardElement.flexibleWidth = 1;
+                    var stripe = new GameObject("Accent Stripe", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                    stripe.transform.SetParent(evidenceCard.transform, false);
+                    stripe.GetComponent<Image>().color = cardAccent;
+                    var stripeLayout = stripe.GetComponent<LayoutElement>();
+                    stripeLayout.minWidth = 4; stripeLayout.preferredWidth = 4; stripeLayout.minHeight = 60; stripeLayout.flexibleHeight = 1;
+                    var body = new GameObject("Evidence Body", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                    body.transform.SetParent(evidenceCard.transform, false);
+                    var bodyLayout = body.GetComponent<VerticalLayoutGroup>();
+                    bodyLayout.padding = new RectOffset(12, 0, 0, 0); bodyLayout.spacing = 5;
+                    bodyLayout.childControlWidth = true; bodyLayout.childControlHeight = true;
+                    bodyLayout.childForceExpandWidth = true; bodyLayout.childForceExpandHeight = false;
+                    body.GetComponent<LayoutElement>().flexibleWidth = 1;
+                    var meta = MakeText(body.transform, time + "   ·   " + signal, 10, FontStyle.Bold,
+                        Vector2.zero, new Vector2(600, 18), TextAnchor.MiddleLeft);
+                    meta.color = badgeColor;
+                    var messageText = MakeText(body.transform, message, 14, FontStyle.Normal,
+                        Vector2.zero, new Vector2(600, 42), TextAnchor.UpperLeft);
+                    messageText.color = new Color(0.96f, 0.95f, 1f);
+                    messageText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    messageText.verticalOverflow = VerticalWrapMode.Overflow;
+                    var messageLayout = messageText.gameObject.AddComponent<LayoutElement>();
+                    messageLayout.minHeight = 38; messageLayout.preferredHeight = 42; messageLayout.flexibleWidth = 1;
                 }
             }
-            MakeButton(shameDossierPanel.transform, "← НАЗАД", new Vector2(26, 22), new Vector2(150, 38), () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
-            var close = MakeButton(shameDossierPanel.transform, "×", Vector2.zero, new Vector2(42, 40), () => { if (shameDossierPanel != null) Destroy(shameDossierPanel); shameDossierPanel = null; });
-            var closeRect = close.GetComponent<RectTransform>(); closeRect.anchorMin = new Vector2(1, 1); closeRect.anchorMax = new Vector2(1, 1); closeRect.pivot = new Vector2(1, 1); closeRect.anchoredPosition = new Vector2(-14, -12);
+            else
+            {
+                var empty = MakeText(contentObject.transform, "Улик пока нет.", 14, FontStyle.Normal,
+                    Vector2.zero, new Vector2(500, 32), TextAnchor.MiddleLeft);
+                empty.color = new Color(0.76f, 0.73f, 0.84f);
+            }
+            Canvas.ForceUpdateCanvases();
         }
 
         private void GetShameCategoryStyle(string category, out string badge, out string icon, out Color accent, out Color badgeColor)
