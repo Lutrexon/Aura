@@ -109,13 +109,11 @@ namespace Aura
         private InputField auraPhraseInput;
         private InputField auraRemovePhraseInput;
         private string auraRemovePhrase = "-1000 аура";
-        private Text auraNoticeText;
         private Text auraStageText;
         private Text auraProgressText;
         private Image auraProgressFill;
         private RectTransform auraCounterTransform;
         private Vector3 auraCounterRestScale = Vector3.one;
-        private Coroutine auraAnimation;
         private string auraPhrase = "+1000 аура";
         private string accessToken;
         private string twitchLogin;
@@ -211,10 +209,12 @@ namespace Aura
             var title = MakeText(panel.transform, "AURA  /  TWITCH CHAT", 25, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
             title.color = new Color(0.72f, 0.55f, 1f);
 
+            var connectionLabel = MakeText(panel.transform, "ПОДКЛЮЧЕНИЕ", 11, FontStyle.Bold, new Vector2(16, -48), new Vector2(520, 16), TextAnchor.MiddleLeft); connectionLabel.color = new Color(0.65f, 0.53f, 0.9f, 1f);
             MakeButton(panel.transform, "Войти через Twitch", new Vector2(16, -64), new Vector2(220, 36), BeginTwitchLogin);
             statusText = MakeText(panel.transform, "Не авторизован", 14, FontStyle.Normal, new Vector2(246, -64), new Vector2(298, 36), TextAnchor.MiddleLeft);
             channelInput = MakeInput(panel.transform, PlayerPrefs.GetString(ChannelKey, DefaultChannelUrl), new Vector2(16, -108), new Vector2(370, 42));
             MakeButton(panel.transform, "Подключить", new Vector2(396, -108), new Vector2(148, 42), StartChat);
+            var phrasesLabel = MakeText(panel.transform, "ФРАЗЫ АУРЫ", 11, FontStyle.Bold, new Vector2(16, -145), new Vector2(520, 16), TextAnchor.MiddleLeft); phrasesLabel.color = new Color(0.65f, 0.53f, 0.9f, 1f);
             MakeText(panel.transform, "Фраза для +1 ауры", 14, FontStyle.Bold, new Vector2(16, -156), new Vector2(170, 36), TextAnchor.MiddleLeft);
             auraPhraseInput = MakeInput(panel.transform, PlayerPrefs.GetString(AuraPhraseKey, "+1000 аура"), new Vector2(178, -156), new Vector2(208, 36));
             auraPhrase = auraPhraseInput.text;
@@ -225,7 +225,7 @@ namespace Aura
             auraRemovePhraseInput.onValueChanged.AddListener(value => { auraRemovePhrase = value; PlayerPrefs.SetString(AuraRemovePhraseKey, value); });
             MakeButton(panel.transform, "Стоп", new Vector2(396, -156), new Vector2(148, 36), StopChat);
             achievementText = MakeText(panel.transform, "", 16, FontStyle.Bold, new Vector2(16, -238), new Vector2(520, 26), TextAnchor.MiddleLeft);
-            MakeText(panel.transform, "СООБЩЕНИЯ ЧАТА", 15, FontStyle.Bold, new Vector2(16, -268), new Vector2(520, 28), TextAnchor.MiddleLeft);
+            var chatLabel = MakeText(panel.transform, "ЧАТ", 12, FontStyle.Bold, new Vector2(16, -268), new Vector2(520, 28), TextAnchor.MiddleLeft); chatLabel.color = new Color(0.72f, 0.58f, 1f);
             var scrollObject = new GameObject("Chat Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
             scrollObject.transform.SetParent(panel.transform, false);
             var scrollRect = scrollObject.GetComponent<RectTransform>();
@@ -266,12 +266,7 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
             auraProgressFill.type = Image.Type.Filled; auraProgressFill.fillMethod = Image.FillMethod.Horizontal; auraProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             auraProgressFill.fillAmount = 0f; auraProgressFill.color = new Color(0.45f, 0.22f, 1f, 1f);
             auraProgressText = MakeText(evolutionPanel.transform, "0 / 10 XP до следующего ранга", 12, FontStyle.Bold, new Vector2(18, -304), new Vector2(484, 22), TextAnchor.MiddleCenter);
-            auraNoticeText = MakeText(canvasObject.transform, "", 30, FontStyle.Bold, Vector2.zero, new Vector2(700, 70), TextAnchor.MiddleCenter);
-            auraNoticeText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            auraNoticeText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            auraNoticeText.rectTransform.pivot = new Vector2(0.5f, 1f);
-            auraNoticeText.rectTransform.anchoredPosition = new Vector2(0, -18);
-            auraNoticeText.gameObject.SetActive(false);
+
         }
 
         private void CreateBackdrop(Transform parent)
@@ -787,9 +782,6 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
             PlayerPrefs.SetInt(SaveKey, 0);
             PlayerPrefs.Save();
             RefreshAura();
-            if (auraAnimation != null) StopCoroutine(auraAnimation);
-            auraAnimation = null;
-            if (auraNoticeText != null) auraNoticeText.gameObject.SetActive(false);
             if (auraCounterTransform != null) auraCounterTransform.localScale = Vector3.one;
             SetStatus("Аура сброшена до 0.");
         }
@@ -859,7 +851,7 @@ undefined            MakeText(evolutionPanel.transform, "10 000 РАНГОВ · 
 
         private void SetStatus(string value)
         {
-            if (statusText != null) statusText.text = value;
+            if (statusText != null) statusText.text = string.IsNullOrEmpty(value) ? "" : (value.Length > 72 ? value.Substring(0, 69) + "…" : value);
         }
 
         private void StopChat()
