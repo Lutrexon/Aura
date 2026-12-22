@@ -833,7 +833,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0, -146);
-            rect.sizeDelta = new Vector2(300, 88);
+            rect.sizeDelta = new Vector2(300, 116);
             var background = root.GetComponent<Image>();
             background.color = new Color(0.075f, 0.055f, 0.13f, 0.92f);
 
@@ -843,7 +843,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             frameRect.anchorMin = new Vector2(0f, 0.5f);
             frameRect.anchorMax = new Vector2(0f, 0.5f);
             frameRect.pivot = new Vector2(0f, 0.5f);
-            frameRect.anchoredPosition = new Vector2(12, 0);
+            frameRect.anchoredPosition = new Vector2(12, -38);
             frameRect.sizeDelta = new Vector2(72, 72);
             avatarFrame.GetComponent<Image>().color = new Color(0.55f, 0.34f, 0.92f, 1f);
 
@@ -873,8 +873,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             nick.color = new Color(0.94f, 0.90f, 1f);
             var status = MakeText(root.transform, "ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", 10, FontStyle.Bold, new Vector2(96, -49), new Vector2(190, 20), TextAnchor.MiddleLeft);
             status.color = new Color(0.72f, 0.62f, 0.92f);
+            var liveStatus = MakeText(root.transform, "○ СТАТУС ЭФИРА: ПРОВЕРКА…", 9, FontStyle.Bold, new Vector2(-14, -91), new Vector2(124, 18), TextAnchor.MiddleCenter);
+            liveStatus.color = new Color(0.72f, 0.62f, 0.92f);
             streamerAvatarWidget = root.AddComponent<StreamerAvatarWidget>();
-            streamerAvatarWidget.Initialize(avatarImage, nick, status);
+            streamerAvatarWidget.Initialize(avatarImage, nick, status, liveStatus);
             streamerAvatarWidget.SetChannel(currentChannel);
             streamerAvatarWidget.SetStatus("ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ", false);
         }
@@ -964,6 +966,36 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             finally { streamerAvatarRequests.Remove(login); }
         }
 
+        private async void RefreshStreamerLiveStatus()
+        {
+            if (streamerAvatarWidget == null || string.IsNullOrEmpty(currentChannel) || string.IsNullOrEmpty(accessToken)) return;
+            string login = currentChannel;
+            streamerAvatarWidget.SetLiveStatus("ПРОВЕРКА ЭФИРА…", false, false);
+            try
+            {
+                using (var request = UnityWebRequest.Get("https://api.twitch.tv/helix/streams?user_login=" + UnityWebRequest.EscapeURL(login)))
+                {
+                    request.SetRequestHeader("Client-Id", TwitchClientId);
+                    request.SetRequestHeader("Authorization", "Bearer " + accessToken);
+                    await request.SendWebRequest();
+                    if (request.result != UnityWebRequest.Result.Success) throw new Exception(request.error);
+                    var response = JsonUtility.FromJson<TwitchStreamLookupResponse>(request.downloadHandler.text);
+                    bool isLive = response != null && response.data != null && response.data.Length > 0;
+                    if (streamerAvatarWidget != null && string.Equals(streamerAvatarWidget.ChannelLogin, login, StringComparison.OrdinalIgnoreCase))
+                        streamerAvatarWidget.SetLiveStatus(isLive ? "● СТРИМ ИДЁТ" : "○ НЕ В ЭФИРЕ", isLive, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Aura streamer live status: " + ex.Message);
+                if (streamerAvatarWidget != null && string.Equals(streamerAvatarWidget.ChannelLogin, login, StringComparison.OrdinalIgnoreCase))
+                    streamerAvatarWidget.SetLiveStatus("СТАТУС НЕИЗВЕСТЕН", false, false);
+            }
+        }
+
+        [Serializable] private class TwitchStreamLookupResponse { public TwitchStreamData[] data; }
+        [Serializable] private class TwitchStreamData { public string user_login; public string title; public string started_at; }
+
         [Serializable] private class TwitchUserLookupResponse { public TwitchUserData[] data; }
 
         private GameObject MakeButton(Transform parent, string label, Vector2 position, Vector2 dimensions, Action callback)
@@ -1004,6 +1036,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             }
 
             UpdateStreamerAvatarWidget(requestedChannel, "Подключение…");
+            RefreshStreamerLiveStatus();
+            if (!IsInvoking(nameof(RefreshStreamerLiveStatus))) InvokeRepeating(nameof(RefreshStreamerLiveStatus), 60f, 60f);
             // Keep a reusable history of previously entered Twitch chat links/channels.
             SaveChannelToHistory(requestedChannel);
             // Save the exact input, so the last selected channel is restored on next launch.
