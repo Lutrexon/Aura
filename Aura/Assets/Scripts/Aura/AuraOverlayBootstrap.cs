@@ -6,6 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 
 namespace Aura
 {
@@ -60,7 +63,7 @@ namespace Aura
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F1) && panel != null)
+            if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame && panel != null)
                 panel.SetActive(!panel.activeSelf);
 
             while (mainThreadQueue.TryDequeue(out var action))
@@ -74,6 +77,7 @@ namespace Aura
 
         private void BuildUi()
         {
+            EnsureEventSystem();
             var canvasObject = new GameObject("Aura Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(transform, false);
             canvas = canvasObject.GetComponent<Canvas>();
@@ -84,7 +88,7 @@ namespace Aura
             scaler.referenceResolution = new Vector2(1920, 1080);
 
             panel = MakePanel(canvasObject.transform, "Panel", new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(560, 650), new Color(0.055f, 0.06f, 0.09f, 0.96f));
-            var title = MakeText(panel.transform, "Aura Tracker", 28, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
+            var title = MakeText(panel.transform, "Aura Tracker v2", 28, FontStyle.Bold, new Vector2(16, -14), new Vector2(520, 42), TextAnchor.MiddleLeft);
             title.color = new Color(0.72f, 0.55f, 1f);
 
             auraText = MakeText(panel.transform, "Аура: 0", 25, FontStyle.Bold, new Vector2(16, -64), new Vector2(520, 42), TextAnchor.MiddleLeft);
@@ -99,6 +103,21 @@ namespace Aura
             chatText.verticalOverflow = VerticalWrapMode.Truncate;
             chatText.color = new Color(0.88f, 0.89f, 0.94f);
             MakeText(panel.transform, "F1 — скрыть/показать панель. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
+        }
+
+        private void EnsureEventSystem()
+        {
+            var eventSystem = FindObjectOfType<EventSystem>();
+            if (eventSystem == null)
+            {
+                var go = new GameObject("Aura EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+                DontDestroyOnLoad(go);
+                go.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            }
+            else if (eventSystem.GetComponent<BaseInputModule>() == null)
+            {
+                eventSystem.gameObject.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            }
         }
 
         private GameObject MakePanel(Transform parent, string objectName, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPosition, Vector2 size, Color color)
@@ -120,7 +139,7 @@ namespace Aura
             rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = position; rt.sizeDelta = dimensions;
             var text = go.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value; text.fontSize = size; text.fontStyle = style;
             text.alignment = alignment; text.color = Color.white;
             return text;
@@ -159,7 +178,7 @@ namespace Aura
 
         private void StartChat()
         {
-            if (isConnecting || isConnected) return;
+            if (cancellation != null) return;
             if (!TryGetChannel(channelInput != null ? channelInput.text : DefaultChannelUrl, out currentChannel))
             {
                 SetStatus("Не удалось определить канал. Вставь Twitch URL или имя канала.");
@@ -174,7 +193,7 @@ namespace Aura
         private bool TryGetChannel(string value, out string channel)
         {
             channel = (value ?? "").Trim().TrimStart('#');
-            if (Uri.TryCreate(channel, UriKind.Absolute, out var uri) && uri.Host.EndsWith("twitch.tv", StringComparison.OrdinalIgnoreCase))
+            if (Uri.TryCreate(channel, UriKind.Absolute, out var uri) && (uri.Host.Equals("twitch.tv", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase)))
             {
                 var parts = uri.AbsolutePath.Trim('/').Split('/');
                 channel = parts.Length > 0 ? parts[0] : "";
