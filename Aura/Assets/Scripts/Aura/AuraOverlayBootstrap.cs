@@ -692,8 +692,8 @@ namespace Aura
         private void RefreshAura()
         {
             if (auraText != null) auraText.text = "Аура: " + aura;
-            if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale * Mathf.Lerp(1f, 1.32f, Mathf.Clamp01(Mathf.Abs(aura) / 150f));
-            if (auraCounterTransform != null) auraCounterRestScale = auraCounterTransform.localScale;
+            auraCounterRestScale = Vector3.one * Mathf.Lerp(1f, 1.32f, Mathf.Clamp01(Mathf.Abs(aura) / 150f));
+            if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
             if (auraStageText != null)
             {
                 if (aura >= 100) auraStageText.text = "👑 Король ауры\n100+";
