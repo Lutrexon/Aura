@@ -49,6 +49,126 @@ namespace Aura
         private const string AuraPhraseKey = "Aura.TriggerPhrase";
         private const string AuraRemovePhraseKey = "Aura.RemoveTriggerPhrase";
 
+        private static readonly string[] AuraRankNames = new string[]
+        {
+            "Искра",
+            "Потерянный",
+            "Тихий зритель",
+            "Случайный прохожий",
+            "Пыльный ник",
+            "Тень чата",
+            "Безымянный",
+            "Слабый сигнал",
+            "Почти заметный",
+            "Первый луч",
+            "Пробуждённый",
+            "Любопытный",
+            "Свой человек",
+            "Частый гость",
+            "Местный",
+            "Знакомое лицо",
+            "Друг чата",
+            "Участник тусовки",
+            "Голос зала",
+            "Искатель вайба",
+            "Заряженный",
+            "Уверенный",
+            "Смелый",
+            "Искристый",
+            "Харизматик",
+            "Заводила",
+            "Любимец чата",
+            "Душа тусовки",
+            "Яркая звезда",
+            "Магнит внимания",
+            "Сияющий",
+            "Неоновый",
+            "Аура на максималках",
+            "Повелитель эмодзи",
+            "Гроза токсиков",
+            "Мастер хайпа",
+            "Легендарный гость",
+            "Король реакций",
+            "Икона чата",
+            "Сверхновая",
+            "Энергетик",
+            "Властелин вайба",
+            "Чатовый чемпион",
+            "Мастер присутствия",
+            "Аура-мейкер",
+            "Громовержец",
+            "Звёздный странник",
+            "Повелитель искр",
+            "Сияющий феномен",
+            "Живая легенда",
+            "Космический разум",
+            "Хранитель чата",
+            "Архонт ауры",
+            "Повелитель света",
+            "Неоновый титан",
+            "Астральный герой",
+            "Владыка эмоций",
+            "Император вайба",
+            "Судья хайпа",
+            "Звёздный властелин",
+            "Галактический",
+            "Творец легенд",
+            "Мифический",
+            "Верховный хранитель",
+            "Титан чата",
+            "Повелитель галактик",
+            "Сияющий монарх",
+            "Аура-прайм",
+            "Космический чемпион",
+            "Бессмертная искра",
+            "Избранный звёздами",
+            "Вечный сияющий",
+            "Абсолютный вайб",
+            "Покоритель миров",
+            "Сверхразум чата",
+            "Божественный",
+            "Архангел ауры",
+            "Владыка вселенной",
+            "Создатель созвездий",
+            "Эфирный властелин",
+            "Омега-легенда",
+            "Вечная звезда",
+            "Предел сияния",
+            "Абсолютный феномен",
+            "Трансцендентный",
+            "Верховное божество",
+            "Сущность света",
+            "Космический архитектор",
+            "Первородная энергия",
+            "Вселенский император",
+            "Бесконечный",
+            "Источник ауры",
+            "Тотальный легендарий",
+            "Вне шкалы",
+            "Апекс",
+            "Сверхновый бог",
+            "Вечный абсолют",
+            "Создатель реальности",
+            "Аура-Омега",
+            "Бог ауры"
+        };
+
+        private static string BuildAuraRankList()
+        {
+            var lines = new StringBuilder();
+            lines.AppendLine("ОТРИЦАТЕЛЬНАЯ АУРА — 5 СТЕПЕНЕЙ ПОЗОРА");
+            lines.AppendLine("−1  🤡 Опозорившийся");
+            lines.AppendLine("−5  🥴 Посмешище чата");
+            lines.AppendLine("−10 💀 Ходячий кринж");
+            lines.AppendLine("−25 🗑️ Безнадёжный случай");
+            lines.AppendLine("−50 ☠️ Абсолютный позор");
+            lines.AppendLine();
+            lines.AppendLine("ПОЛОЖИТЕЛЬНАЯ АУРА — 100 РАНГОВ");
+            for (int i = 0; i < AuraRankNames.Length; i++)
+                lines.AppendLine((i + 1).ToString("000") + "  " + AuraRankNames[i]);
+            return lines.ToString();
+        }
+
         private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
         private ClientWebSocket socket;
         private CancellationTokenSource cancellation;
@@ -200,8 +320,28 @@ namespace Aura
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
-            MakeText(evolutionPanel.transform, "Уровни персонажа", 15, FontStyle.Bold, new Vector2(18, -270), new Vector2(304, 30), TextAnchor.MiddleLeft);
-            MakeText(evolutionPanel.transform, "1   🐾 Новичок\n5   😺 Уверенный\n10  😼 Опытный\n15  🕶️ Звезда\n30  👑 Богач\n60  🐉 Легенда\n100 👑 Король ауры", 17, FontStyle.Normal, new Vector2(24, -310), new Vector2(292, 250), TextAnchor.UpperLeft);
+            MakeText(evolutionPanel.transform, "100 РАНГОВ АУРЫ · СПИСОК УРОВНЕЙ", 14, FontStyle.Bold, new Vector2(18, -270), new Vector2(484, 28), TextAnchor.MiddleCenter);
+            var rankScrollObject = new GameObject("Aura Rank Scroll", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
+            rankScrollObject.transform.SetParent(evolutionPanel.transform, false);
+            var rankViewport = rankScrollObject.GetComponent<RectTransform>();
+            rankViewport.anchorMin = new Vector2(0, 1); rankViewport.anchorMax = new Vector2(0, 1); rankViewport.pivot = new Vector2(0, 1);
+            rankViewport.anchoredPosition = new Vector2(18, -306); rankViewport.sizeDelta = new Vector2(484, 316);
+            rankScrollObject.GetComponent<Image>().color = new Color(0.06f, 0.045f, 0.11f, 0.9f);
+            rankScrollObject.GetComponent<Mask>().showMaskGraphic = false;
+            var rankContent = new GameObject("Aura Rank List", typeof(RectTransform), typeof(Text));
+            rankContent.transform.SetParent(rankScrollObject.transform, false);
+            var rankContentRect = rankContent.GetComponent<RectTransform>();
+            rankContentRect.anchorMin = new Vector2(0, 1); rankContentRect.anchorMax = new Vector2(1, 1); rankContentRect.pivot = new Vector2(0.5f, 1);
+            rankContentRect.anchoredPosition = Vector2.zero; rankContentRect.sizeDelta = new Vector2(0, 1900);
+            var rankListText = rankContent.GetComponent<Text>();
+            rankListText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            rankListText.fontSize = 13; rankListText.lineSpacing = 1.15f; rankListText.alignment = TextAnchor.UpperLeft;
+            rankListText.color = new Color(0.88f, 0.84f, 1f); rankListText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            rankListText.verticalOverflow = VerticalWrapMode.Overflow; rankListText.supportRichText = false;
+            rankListText.text = BuildAuraRankList();
+            var rankScroll = rankScrollObject.GetComponent<ScrollRect>();
+            rankScroll.content = rankContentRect; rankScroll.viewport = rankViewport; rankScroll.horizontal = false; rankScroll.vertical = true;
+            rankScroll.movementType = ScrollRect.MovementType.Clamped;
             auraNoticeText = MakeText(canvasObject.transform, "", 30, FontStyle.Bold, Vector2.zero, new Vector2(700, 70), TextAnchor.MiddleCenter);
             auraNoticeText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             auraNoticeText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
@@ -734,7 +874,7 @@ namespace Aura
 
         private void RemoveAura()
         {
-            aura = Math.Max(0, aura - 1);
+            aura -= 1;
             PlayerPrefs.SetInt(SaveKey, aura);
             PlayerPrefs.Save();
             RefreshAura();
@@ -802,14 +942,17 @@ namespace Aura
             if (auraCounterTransform != null) auraCounterTransform.localScale = auraCounterRestScale;
             if (auraStageText != null)
             {
-                if (aura >= 100) auraStageText.text = "👑 Король ауры\n100+";
-                else if (aura >= 60) auraStageText.text = "🐉 Легенда\n60+";
-                else if (aura >= 30) auraStageText.text = "👑 Богач\n30+";
-                else if (aura >= 15) auraStageText.text = "🕶️ Звезда\n15+";
-                else if (aura >= 10) auraStageText.text = "😼 Опытный\n10+";
-                else if (aura >= 5) auraStageText.text = "😺 Уверенный\n5+";
-                else if (aura >= 1) auraStageText.text = "🐾 Новичок\n1+";
-                else auraStageText.text = "🥚 Начало пути\n0";
+                if (aura <= -50) auraStageText.text = "☠️ Абсолютный позор\nУровень −5";
+                else if (aura <= -25) auraStageText.text = "🗑️ Безнадёжный случай\nУровень −4";
+                else if (aura <= -10) auraStageText.text = "💀 Ходячий кринж\nУровень −3";
+                else if (aura <= -5) auraStageText.text = "🥴 Посмешище чата\nУровень −2";
+                else if (aura <= -1) auraStageText.text = "🤡 Опозорившийся\nУровень −1";
+                else if (aura == 0) auraStageText.text = "🥚 Пустота\nУровень 0";
+                else
+                {
+                    int rank = Mathf.Clamp(aura, 1, AuraRankNames.Length);
+                    auraStageText.text = "✦ " + AuraRankNames[rank - 1] + " ✦\nРанг " + rank + " / 100";
+                }
             }
         }
 
