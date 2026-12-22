@@ -214,6 +214,8 @@ namespace Aura
         private readonly Dictionary<string, string> shameUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> shameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> shameCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<string>> shameEvidence = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        private GameObject shameDossierPanel;
         private readonly Dictionary<string, string> lastUserMessages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> repeatedUserMessages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private GameObject wordArenaEntryButton;
@@ -1865,6 +1867,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             shameCounts[key] = count + 1;
             shameCategories[key] = category;
             shameReasons[key] = BuildShameReason(category, value, key + count);
+            List<string> evidence;
+            if (!shameEvidence.TryGetValue(key, out evidence)) { evidence = new List<string>(); shameEvidence[key] = evidence; }
+            evidence.Add(DateTime.Now.ToString("HH:mm:ss") + " · " + category + " · " + value);
+            if (evidence.Count > 30) evidence.RemoveAt(0);
             RefreshShameCorner();
         }
 
@@ -1896,7 +1902,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 rowLayout.childForceExpandWidth = false; rowLayout.childForceExpandHeight = false;
                 var rowElement = row.GetComponent<LayoutElement>(); rowElement.minHeight = 82; rowElement.preferredHeight = 82; rowElement.flexibleWidth = 1;
                 row.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-                var avatarSlot = new GameObject("Avatar Slot", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(LayoutElement));
+                var avatarSlot = new GameObject("Avatar Slot", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(LayoutElement), typeof(Button));
                 avatarSlot.transform.SetParent(row.transform, false);
                 avatarSlot.GetComponent<Image>().color = new Color(0.24f, 0.15f, 0.25f, 1f);
                 var slotLayout = avatarSlot.GetComponent<LayoutElement>(); slotLayout.minWidth = 54; slotLayout.preferredWidth = 54; slotLayout.minHeight = 54; slotLayout.preferredHeight = 54;
@@ -1905,6 +1911,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 var avatarRect = avatarObject.GetComponent<RectTransform>(); avatarRect.anchorMin = Vector2.zero; avatarRect.anchorMax = Vector2.one; avatarRect.offsetMin = Vector2.zero; avatarRect.offsetMax = Vector2.zero;
                 var avatar = avatarObject.GetComponent<Image>(); avatar.color = new Color(0.32f, 0.18f, 0.25f, 1f); avatar.preserveAspect = true;
                 if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatar);
+                avatarSlot.GetComponent<Button>().onClick.AddListener(() => OpenShameDossier(key));
                 var textBlock = new GameObject("Shame Text Block", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
                 textBlock.transform.SetParent(row.transform, false);
                 var textLayout = textBlock.GetComponent<LayoutElement>(); textLayout.flexibleWidth = 1; textLayout.minWidth = 220;
