@@ -157,8 +157,8 @@ namespace Aura
         private Image auraProgressFill;
         private float auraProgressTarget;
         private float auraProgressVelocity;
-        private static readonly Color auraProgressStartColor = new Color(0.92f, 0.20f, 0.24f, 1f);
-        private static readonly Color auraProgressEndColor = new Color(0.20f, 0.78f, 0.38f, 1f);
+        private static readonly Color auraProgressStartColor = new Color(0.545f, 0.361f, 0.965f, 1f);
+        private static readonly Color auraProgressEndColor = new Color(0.545f, 0.361f, 0.965f, 1f);
         private Sprite auraProgressSprite;
         private GameObject connectionTabContent;
         private GameObject phrasesChatTabContent;
@@ -205,7 +205,9 @@ namespace Aura
         private Vector2 auraLabExpandedSize = new Vector2(980, 720);
         private readonly List<Image> auraLabTabImages = new List<Image>();
         private Text auraLabDetailText;
+        private RectTransform auraLabDetailCardsRoot;
         private GameObject wordArenaPanel;
+        private GameObject wordArenaEntryButton;
         private Text wordArenaStatsText;
         private Image wordArenaAdvantageFill;
         private Coroutine wordArenaAnimation;
@@ -330,7 +332,7 @@ namespace Aura
                 }
 
                 auraProgressFill.fillAmount = nextFill;
-                auraProgressFill.color = Color.Lerp(auraProgressStartColor, auraProgressEndColor, nextFill);
+                auraProgressFill.color = new Color(0.545f, 0.361f, 0.965f, 1f);
                 auraProgressFill.SetVerticesDirty();
             }
 
@@ -446,25 +448,31 @@ namespace Aura
             chatScroll = scrollObject.GetComponent<ScrollRect>();
             chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(phrasesChatTabContent.transform, "F1 — скрыть/показать панели. Сбор ауры продолжится в фоне.", 11, FontStyle.Italic, new Vector2(16, -542), new Vector2(520, 20), TextAnchor.MiddleLeft);
-            MakeButton(phrasesChatTabContent.transform, "⚔  АРЕНА СЛОВ  →", new Vector2(372, -8), new Vector2(164, 30), () => { if (wordArenaPanel != null) wordArenaPanel.SetActive(true); RefreshWordArena(); });
-            wordArenaPanel = MakePanel(phrasesChatTabContent.transform, "Word Battle Arena", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.035f, 0.025f, 0.075f, 1f));
+            wordArenaPanel = MakePanel(canvasObject.transform, "Word Battle Arena", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.035f, 0.025f, 0.075f, 1f));
             var arenaRect = wordArenaPanel.GetComponent<RectTransform>();
             arenaRect.anchorMin = Vector2.zero; arenaRect.anchorMax = Vector2.one; arenaRect.offsetMin = Vector2.zero; arenaRect.offsetMax = Vector2.zero;
-            MakeButton(wordArenaPanel.transform, "←  НАЗАД К ФРАЗАМ", new Vector2(16, -10), new Vector2(190, 34), () => wordArenaPanel.SetActive(false));
-            var arenaTitle = MakeText(wordArenaPanel.transform, "⚔  АРЕНА БИТВЫ СЛОВ  ⚔", 22, FontStyle.Bold, new Vector2(18, -62), new Vector2(520, 42), TextAnchor.MiddleCenter);
+            MakeButton(wordArenaPanel.transform, "←  НА ГЛАВНУЮ", new Vector2(28, -22), new Vector2(190, 42), () => wordArenaPanel.SetActive(false));
+            var arenaTitle = MakeText(wordArenaPanel.transform, "⚔  АРЕНА БИТВЫ СЛОВ  ⚔", 30, FontStyle.Bold, new Vector2(0, -104), new Vector2(1100, 58), TextAnchor.MiddleCenter);
+            arenaTitle.rectTransform.anchorMin = new Vector2(0.5f, 1); arenaTitle.rectTransform.anchorMax = new Vector2(0.5f, 1); arenaTitle.rectTransform.pivot = new Vector2(0.5f, 1);
             arenaTitle.color = new Color(0.88f, 0.72f, 1f);
-            MakeText(wordArenaPanel.transform, "ДВА СЛОВА. ОДИН ЧАТ. КТО ЗАБЕРЁТ ПЕРЕВЕС?", 11, FontStyle.Bold, new Vector2(18, -105), new Vector2(520, 24), TextAnchor.MiddleCenter).color = new Color(0.62f, 0.54f, 0.78f);
-            MakeText(wordArenaPanel.transform, "✦ СТОРОНА ПЛЮС", 15, FontStyle.Bold, new Vector2(24, -155), new Vector2(220, 32), TextAnchor.MiddleCenter).color = new Color(0.35f, 0.9f, 0.62f);
-            MakeText(wordArenaPanel.transform, "☠ СТОРОНА МИНУС", 15, FontStyle.Bold, new Vector2(296, -155), new Vector2(220, 32), TextAnchor.MiddleCenter).color = new Color(1f, 0.35f, 0.48f);
-            wordArenaStatsText = MakeText(wordArenaPanel.transform, "", 16, FontStyle.Bold, new Vector2(24, -205), new Vector2(512, 160), TextAnchor.MiddleCenter);
-            var arenaTrack = MakePanel(wordArenaPanel.transform, "Arena Advantage Track", new Vector2(0, 1), new Vector2(0, 1), new Vector2(44, -390), new Vector2(472, 24), new Color(0.32f, 0.12f, 0.2f, 1f));
+            var arenaSubtitle = MakeText(wordArenaPanel.transform, "ДВА СЛОВА. ОДИН ЧАТ. КТО ЗАБЕРЁТ ПЕРЕВЕС?", 15, FontStyle.Bold, new Vector2(0, -166), new Vector2(1100, 30), TextAnchor.MiddleCenter);
+            arenaSubtitle.rectTransform.anchorMin = new Vector2(0.5f, 1); arenaSubtitle.rectTransform.anchorMax = new Vector2(0.5f, 1); arenaSubtitle.rectTransform.pivot = new Vector2(0.5f, 1);
+            arenaSubtitle.color = new Color(0.62f, 0.54f, 0.78f);
+            var plusSideTitle = MakeText(wordArenaPanel.transform, "✦ СТОРОНА ПЛЮС", 20, FontStyle.Bold, new Vector2(-250, -250), new Vector2(440, 44), TextAnchor.MiddleCenter);
+            plusSideTitle.rectTransform.anchorMin = new Vector2(0.5f, 1); plusSideTitle.rectTransform.anchorMax = new Vector2(0.5f, 1); plusSideTitle.rectTransform.pivot = new Vector2(0.5f, 1); plusSideTitle.color = new Color(0.35f, 0.9f, 0.62f);
+            var minusSideTitle = MakeText(wordArenaPanel.transform, "☠ СТОРОНА МИНУС", 20, FontStyle.Bold, new Vector2(250, -250), new Vector2(440, 44), TextAnchor.MiddleCenter);
+            minusSideTitle.rectTransform.anchorMin = new Vector2(0.5f, 1); minusSideTitle.rectTransform.anchorMax = new Vector2(0.5f, 1); minusSideTitle.rectTransform.pivot = new Vector2(0.5f, 1); minusSideTitle.color = new Color(1f, 0.35f, 0.48f);
+            wordArenaStatsText = MakeText(wordArenaPanel.transform, "", 20, FontStyle.Bold, new Vector2(0, -315), new Vector2(1000, 220), TextAnchor.MiddleCenter);
+            wordArenaStatsText.rectTransform.anchorMin = new Vector2(0.5f, 1); wordArenaStatsText.rectTransform.anchorMax = new Vector2(0.5f, 1); wordArenaStatsText.rectTransform.pivot = new Vector2(0.5f, 1);
+            var arenaTrack = MakePanel(wordArenaPanel.transform, "Arena Advantage Track", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -570), new Vector2(920, 32), new Color(0.32f, 0.12f, 0.2f, 1f));
             var arenaTrackRect = arenaTrack.GetComponent<RectTransform>();
-            arenaTrackRect.anchorMin = new Vector2(0, 1); arenaTrackRect.anchorMax = new Vector2(0, 1); arenaTrackRect.anchoredPosition = new Vector2(44, -390); arenaTrackRect.sizeDelta = new Vector2(472, 24);
+            arenaTrackRect.anchorMin = new Vector2(0.5f, 1); arenaTrackRect.anchorMax = new Vector2(0.5f, 1); arenaTrackRect.pivot = new Vector2(0.5f, 1); arenaTrackRect.anchoredPosition = new Vector2(0, -570); arenaTrackRect.sizeDelta = new Vector2(920, 32);
             var arenaFill = MakePanel(arenaTrack.transform, "Plus Advantage", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.25f, 0.82f, 0.52f, 1f));
             var arenaFillRect = arenaFill.GetComponent<RectTransform>();
             arenaFillRect.anchorMin = new Vector2(0, 0); arenaFillRect.anchorMax = new Vector2(0.5f, 1); arenaFillRect.offsetMin = Vector2.zero; arenaFillRect.offsetMax = Vector2.zero;
             wordArenaAdvantageFill = arenaFill.GetComponent<Image>();
-            MakeText(wordArenaPanel.transform, "Победы считаются по срабатываниям настроенных фраз в Twitch-чате.", 12, FontStyle.Italic, new Vector2(28, -440), new Vector2(504, 48), TextAnchor.MiddleCenter).color = new Color(0.7f, 0.65f, 0.78f);
+            var arenaFootnote = MakeText(wordArenaPanel.transform, "Победы считаются по срабатываниям настроенных фраз в Twitch-чате. Статистика текущей сессии.", 14, FontStyle.Italic, new Vector2(0, -630), new Vector2(1000, 44), TextAnchor.MiddleCenter);
+            arenaFootnote.rectTransform.anchorMin = new Vector2(0.5f, 1); arenaFootnote.rectTransform.anchorMax = new Vector2(0.5f, 1); arenaFootnote.rectTransform.pivot = new Vector2(0.5f, 1);
             wordArenaPanel.SetActive(false);
 
             topPhrasesTabContent = CreateStatsTab("Top Phrases Tab Content", "ТОП-10 ЧАСТЫХ ФРАЗ", out topPhrasesText);
@@ -476,6 +484,7 @@ namespace Aura
             evolutionPanel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             var evolutionTitle = MakeText(evolutionPanel.transform, "ЭВОЛЮЦИЯ АУРЫ", 21, FontStyle.Bold, new Vector2(18, -16), new Vector2(484, 40), TextAnchor.MiddleCenter);
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
+            wordArenaEntryButton = MakeButton(evolutionPanel.transform, "⚔  АРЕНА СЛОВ  →", new Vector2(34, -355), new Vector2(452, 42), () => { if (wordArenaPanel != null) { wordArenaPanel.SetActive(true); wordArenaPanel.transform.SetAsLastSibling(); RefreshWordArena(); } });
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
 MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО РАНГА", 12, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
             // Filled UI Images need an explicit sprite so Unity can generate the fill mesh.
@@ -1422,8 +1431,15 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             headerRect.anchoredPosition = Vector2.zero; headerRect.sizeDelta = new Vector2(0, 62);
             var heading = MakeText(header.transform, "✦  AURA LAB  /  50 ИНСТРУМЕНТОВ", 21, FontStyle.Bold, new Vector2(20, -8), new Vector2(600, 42), TextAnchor.MiddleLeft);
             heading.color = new Color(0.86f, 0.73f, 1f);
-            MakeButton(header.transform, "—", new Vector2(850, -13), new Vector2(42, 34), () => SetAuraLabMinimized(!auraLabMinimized));
-            MakeButton(header.transform, "×", new Vector2(900, -13), new Vector2(42, 34), ToggleAuraLab);
+            var headerControls = new GameObject("Header Controls", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerControls.transform.SetParent(header.transform, false);
+            var controlsRect = headerControls.GetComponent<RectTransform>();
+            controlsRect.anchorMin = new Vector2(1, 0.5f); controlsRect.anchorMax = new Vector2(1, 0.5f); controlsRect.pivot = new Vector2(1, 0.5f);
+            controlsRect.anchoredPosition = new Vector2(-14, 0); controlsRect.sizeDelta = new Vector2(104, 42);
+            var controlsLayout = headerControls.GetComponent<HorizontalLayoutGroup>();
+            controlsLayout.spacing = 8; controlsLayout.childAlignment = TextAnchor.MiddleRight; controlsLayout.childControlWidth = false; controlsLayout.childControlHeight = false; controlsLayout.childForceExpandWidth = false; controlsLayout.childForceExpandHeight = false;
+            MakeButton(headerControls.transform, "—", Vector2.zero, new Vector2(46, 34), () => SetAuraLabMinimized(!auraLabMinimized));
+            MakeButton(headerControls.transform, "×", Vector2.zero, new Vector2(46, 34), ToggleAuraLab);
             var drag = auraLabPanel.AddComponent<AuraLabWindowDrag>();
             drag.target = auraLabWindowRect;
             drag.canvas = canvas;
@@ -1453,8 +1469,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var scroll = navObject.GetComponent<ScrollRect>();
             scroll.viewport = viewportRect; scroll.content = auraLabContentRect; scroll.horizontal = false; scroll.vertical = true;
-            scroll.scrollSensitivity = 85f;
-            scroll.decelerationRate = 0.12f;
+            scroll.scrollSensitivity = 20f;
+            scroll.decelerationRate = 0.08f;
+            scroll.inertia = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
             string[] labIcons = {
                 "◉", "☺", "♥", "☯", "☾", "⚡", "⚠", "♡", "?", "⌘",
                 "✦", "☀", "✚", "◆", "◷", "◉", "▤", "♧", "⚑", "★",
@@ -1508,13 +1526,24 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             detailRect.anchorMin = new Vector2(0, 0); detailRect.anchorMax = new Vector2(1, 1); detailRect.pivot = new Vector2(0, 1);
             detailRect.anchoredPosition = new Vector2(344, -8); detailRect.sizeDelta = new Vector2(-362, -16);
             MakeText(detailCard.transform, "АНАЛИТИКА  /  LIVE", 11, FontStyle.Bold, new Vector2(18, -12), new Vector2(500, 24), TextAnchor.MiddleLeft).color = new Color(0.64f, 0.52f, 0.88f);
-            auraLabDetailText = MakeText(detailCard.transform, "", 16, FontStyle.Normal, new Vector2(18, -48), new Vector2(500, 520), TextAnchor.UpperLeft);
-            auraLabDetailText.rectTransform.anchorMin = new Vector2(0, 0); auraLabDetailText.rectTransform.anchorMax = new Vector2(1, 1);
-            auraLabDetailText.rectTransform.offsetMin = new Vector2(18, 14); auraLabDetailText.rectTransform.offsetMax = new Vector2(-18, -48);
-            auraLabDetailText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            auraLabDetailText.verticalOverflow = VerticalWrapMode.Truncate;
-            auraLabDetailText.resizeTextForBestFit = true;
-            auraLabDetailText.resizeTextMinSize = 12; auraLabDetailText.resizeTextMaxSize = 16;
+            var detailViewportObject = new GameObject("Detail Viewport", typeof(RectTransform), typeof(RectMask2D));
+            detailViewportObject.transform.SetParent(detailCard.transform, false);
+            var detailViewport = detailViewportObject.GetComponent<RectTransform>();
+            detailViewport.anchorMin = Vector2.zero; detailViewport.anchorMax = Vector2.one;
+            detailViewport.offsetMin = new Vector2(18, 14); detailViewport.offsetMax = new Vector2(-18, -48);
+            var detailContentObject = new GameObject("Detail Cards", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            detailContentObject.transform.SetParent(detailViewportObject.transform, false);
+            auraLabDetailCardsRoot = detailContentObject.GetComponent<RectTransform>();
+            auraLabDetailCardsRoot.anchorMin = new Vector2(0, 1); auraLabDetailCardsRoot.anchorMax = new Vector2(1, 1);
+            auraLabDetailCardsRoot.pivot = new Vector2(0.5f, 1); auraLabDetailCardsRoot.anchoredPosition = Vector2.zero; auraLabDetailCardsRoot.sizeDelta = Vector2.zero;
+            var detailLayout = detailContentObject.GetComponent<VerticalLayoutGroup>();
+            detailLayout.padding = new RectOffset(0, 0, 0, 8); detailLayout.spacing = 10;
+            detailLayout.childControlWidth = true; detailLayout.childControlHeight = true; detailLayout.childForceExpandWidth = true; detailLayout.childForceExpandHeight = false;
+            detailContentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var detailScroll = detailCard.AddComponent<ScrollRect>();
+            detailScroll.viewport = detailViewport; detailScroll.content = auraLabDetailCardsRoot;
+            detailScroll.horizontal = false; detailScroll.vertical = true; detailScroll.scrollSensitivity = 20f;
+            detailScroll.inertia = true; detailScroll.decelerationRate = 0.08f; detailScroll.movementType = ScrollRect.MovementType.Clamped;
 
             auraLabResizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
             var resizeHandle = auraLabResizeHandle;
@@ -1677,7 +1706,56 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     else detail = "Сообщений: " + moodMessageTotal + "\nАктивных участников: " + chatterCounts.Count + "\nПри малой выборке оценка нестабильна.";
                     break;
             }
-            auraLabDetailText.text = "✦  " + title.ToUpperInvariant() + "  ✦\n\n" + description + "\n\n" + detail + "\n\nДанные текущей сессии · сбрасываются при перезапуске.";
+            BuildAuraLabDetailCards(title, description, detail);
+        }
+
+        private void BuildAuraLabDetailCards(string title, string description, string detail)
+        {
+            if (auraLabDetailCardsRoot == null) return;
+            for (int i = auraLabDetailCardsRoot.childCount - 1; i >= 0; i--) Destroy(auraLabDetailCardsRoot.GetChild(i).gameObject);
+            CreateLabInfoCard(auraLabDetailCardsRoot, title.ToUpperInvariant(), "✦  AURA LAB  /  LIVE", new Color(0.48f, 0.30f, 0.78f, 1f), 34);
+            CreateLabInfoCard(auraLabDetailCardsRoot, "О ЧЁМ ЭТОТ МОДУЛЬ", description, new Color(0.20f, 0.14f, 0.31f, 1f), 74);
+            var lines = (detail ?? "Нет данных").Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+            RectTransform metricParent = auraLabDetailCardsRoot;
+            if (selectedLabPage == 49)
+            {
+                var gridObject = new GameObject("Mood Metrics Grid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
+                gridObject.transform.SetParent(auraLabDetailCardsRoot, false);
+                metricParent = gridObject.GetComponent<RectTransform>();
+                var grid = gridObject.GetComponent<GridLayoutGroup>();
+                grid.cellSize = new Vector2(280, 82); grid.spacing = new Vector2(10, 10);
+                grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 2;
+                grid.childAlignment = TextAnchor.UpperCenter;
+                gridObject.GetComponent<LayoutElement>().preferredHeight = Mathf.Ceil(lines.Length / 2f) * 92f;
+            }
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0) continue;
+                int separator = line.IndexOf(':');
+                string metricTitle = separator > 0 ? line.Substring(0, separator).Trim() : (i == 0 ? "СИГНАЛ" : "ПОКАЗАТЕЛЬ");
+                string metricValue = separator > 0 ? line.Substring(separator + 1).Trim() : line;
+                CreateLabInfoCard(metricParent, metricTitle.ToUpperInvariant(), metricValue, new Color(0.105f, 0.08f, 0.17f, 1f), 82);
+            }
+            if (selectedLabPage == 49)
+                CreateLabInfoCard(auraLabDetailCardsRoot, "КАК ЧИТАТЬ НАСТРОЕНИЕ", "Это оценка текста, а не мыслей зрителей. Похвала бывает ироничной, критика — конструктивной, короткая фраза без контекста неоднозначна. Не используй эти цифры как автоматическое основание для бана или тайм-аута.", new Color(0.28f, 0.20f, 0.42f, 1f), 104);
+            CreateLabInfoCard(auraLabDetailCardsRoot, "СЕССИЯ", "Данные текущей сессии · сбрасываются при перезапуске.", new Color(0.15f, 0.105f, 0.23f, 1f), 54);
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private void CreateLabInfoCard(Transform parent, string heading, string body, Color background, float height)
+        {
+            var card = new GameObject("Lab Metric Card", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            card.GetComponent<Image>().color = background;
+            var element = card.GetComponent<LayoutElement>(); element.minHeight = height; element.preferredHeight = height;
+            var title = MakeText(card.transform, heading, 12, FontStyle.Bold, new Vector2(14, -8), new Vector2(500, 22), TextAnchor.MiddleLeft);
+            title.rectTransform.anchorMin = new Vector2(0, 1); title.rectTransform.anchorMax = new Vector2(1, 1); title.rectTransform.offsetMin = new Vector2(14, -30); title.rectTransform.offsetMax = new Vector2(-14, -8);
+            title.color = new Color(0.82f, 0.70f, 1f);
+            var value = MakeText(card.transform, body, 14, FontStyle.Normal, new Vector2(14, -34), new Vector2(500, height - 40), TextAnchor.UpperLeft);
+            value.rectTransform.anchorMin = new Vector2(0, 0); value.rectTransform.anchorMax = new Vector2(1, 1);
+            value.rectTransform.offsetMin = new Vector2(14, 8); value.rectTransform.offsetMax = new Vector2(-14, -32);
+            value.horizontalOverflow = HorizontalWrapMode.Wrap; value.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private void SetLeftTab(int selectedTab)
