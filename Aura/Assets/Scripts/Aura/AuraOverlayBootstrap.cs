@@ -1137,8 +1137,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             aura += 1;
             positiveWordWins++;
             RefreshWordArena();
-            PlayerPrefs.SetInt(SaveKey, aura);
-            PlayerPrefs.Save();
+            SavePersistentData();
             RefreshAura();
             if (aura > 0 && GetRankForXp(aura) > GetRankForXp(aura - 1))
             {
@@ -1159,8 +1158,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             aura -= 1;
             negativeWordWins++;
             RefreshWordArena();
-            PlayerPrefs.SetInt(SaveKey, aura);
-            PlayerPrefs.Save();
+            SavePersistentData();
             RefreshAura();
         }
 
