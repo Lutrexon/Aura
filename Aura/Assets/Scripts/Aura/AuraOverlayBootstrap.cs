@@ -1715,7 +1715,7 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             for (int i = auraLabDetailCardsRoot.childCount - 1; i >= 0; i--) Destroy(auraLabDetailCardsRoot.GetChild(i).gameObject);
             CreateLabInfoCard(auraLabDetailCardsRoot, title.ToUpperInvariant(), "✦  AURA LAB  /  LIVE", new Color(0.48f, 0.30f, 0.78f, 1f), 34);
             CreateLabInfoCard(auraLabDetailCardsRoot, "О ЧЁМ ЭТОТ МОДУЛЬ", description, new Color(0.20f, 0.14f, 0.31f, 1f), 74);
-            var lines = (detail ?? "Нет данных").Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+            var lines = (detail ?? "Нет данных").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
             RectTransform metricParent = auraLabDetailCardsRoot;
             if (selectedLabPage == 49)
             {
