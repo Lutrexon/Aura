@@ -1078,28 +1078,71 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             {
                 string userId;
                 chatterUserIds.TryGetValue(entries[i].Key, out userId);
-                var row = CreateStatsRow(topChattersRowsRoot, "Chatter #" + (i + 1), i, i == 0 ? 66 : 58);
+                float rowHeight = i == 0 ? 66f : 58f;
+                float avatarSize = i == 0 ? 46f : 38f;
+                var row = CreateStatsRow(topChattersRowsRoot, "Chatter #" + (i + 1), i, rowHeight);
+
+                // Use a real horizontal layout so every child is centered on the same vertical axis.
+                var rowLayout = row.AddComponent<HorizontalLayoutGroup>();
+                rowLayout.childAlignment = TextAnchor.MiddleLeft;
+                rowLayout.padding = new RectOffset(6, 10, 0, 0);
+                rowLayout.spacing = 6f;
+                rowLayout.childControlWidth = true;
+                rowLayout.childControlHeight = true;
+                rowLayout.childForceExpandWidth = false;
+                rowLayout.childForceExpandHeight = false;
+
                 var place = MakeText(row.transform, i == 0 ? "♛ #1" : "#" + (i + 1), 13, FontStyle.Bold, Vector2.zero, new Vector2(54, 42), TextAnchor.MiddleCenter);
-                place.rectTransform.anchorMin = new Vector2(0, 0.5f); place.rectTransform.anchorMax = new Vector2(0, 0.5f); place.rectTransform.pivot = new Vector2(0, 0.5f); place.rectTransform.anchoredPosition = new Vector2(2, 0);
+                var placeLayout = place.gameObject.AddComponent<LayoutElement>();
+                placeLayout.minWidth = 54f;
+                placeLayout.preferredWidth = 54f;
+                placeLayout.minHeight = 42f;
+                placeLayout.preferredHeight = 42f;
+                place.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                place.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                place.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 place.color = i == 0 ? new Color(1f, 0.82f, 0.36f) : i == 1 ? new Color(0.78f, 0.82f, 0.94f) : i == 2 ? new Color(0.88f, 0.58f, 0.39f) : new Color(0.72f, 0.64f, 0.9f);
 
-                var avatarObject = new GameObject("Avatar", typeof(RectTransform), typeof(Image));
+                var avatarObject = new GameObject("Avatar Slot", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                 avatarObject.transform.SetParent(row.transform, false);
                 var avatarRect = avatarObject.GetComponent<RectTransform>();
-                avatarRect.anchorMin = new Vector2(0, 0.5f); avatarRect.anchorMax = new Vector2(0, 0.5f); avatarRect.pivot = new Vector2(0, 0.5f);
-                float avatarSize = i == 0 ? 46f : 38f;
-                avatarRect.anchoredPosition = new Vector2(60, -avatarSize * 0.5f); avatarRect.sizeDelta = new Vector2(avatarSize, avatarSize);
+                avatarRect.anchorMin = new Vector2(0.5f, 0.5f);
+                avatarRect.anchorMax = new Vector2(0.5f, 0.5f);
+                avatarRect.pivot = new Vector2(0.5f, 0.5f);
+                avatarRect.anchoredPosition = Vector2.zero;
+                avatarRect.sizeDelta = new Vector2(avatarSize, avatarSize);
+                var avatarLayout = avatarObject.GetComponent<LayoutElement>();
+                avatarLayout.minWidth = avatarSize;
+                avatarLayout.preferredWidth = avatarSize;
+                avatarLayout.minHeight = avatarSize;
+                avatarLayout.preferredHeight = avatarSize;
                 var avatar = avatarObject.GetComponent<Image>();
                 avatar.color = new Color(0.28f, 0.19f, 0.43f, 1f);
                 avatar.preserveAspect = true;
                 if (!string.IsNullOrEmpty(userId)) AttachAvatar(userId, avatar);
 
                 var name = MakeText(row.transform, entries[i].Key, 14, FontStyle.Bold, Vector2.zero, new Vector2(210, 42), TextAnchor.MiddleLeft);
-                name.rectTransform.anchorMin = new Vector2(0, 0); name.rectTransform.anchorMax = new Vector2(1, 1);
-                name.rectTransform.offsetMin = new Vector2(avatarSize + 70, 4); name.rectTransform.offsetMax = new Vector2(-112, -4);
-                name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
+                var nameLayout = name.gameObject.AddComponent<LayoutElement>();
+                nameLayout.minWidth = 40f;
+                nameLayout.preferredWidth = 190f;
+                nameLayout.flexibleWidth = 1f;
+                nameLayout.minHeight = 42f;
+                nameLayout.preferredHeight = 42f;
+                name.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                name.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                name.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                name.horizontalOverflow = HorizontalWrapMode.Wrap;
+                name.verticalOverflow = VerticalWrapMode.Truncate;
+
                 var count = MakeText(row.transform, MessageCount(entries[i].Value), 11, FontStyle.Bold, Vector2.zero, new Vector2(100, 40), TextAnchor.MiddleRight);
-                count.rectTransform.anchorMin = new Vector2(1, 0.5f); count.rectTransform.anchorMax = new Vector2(1, 0.5f); count.rectTransform.pivot = new Vector2(1, 0.5f); count.rectTransform.anchoredPosition = new Vector2(-10, 0);
+                var countLayout = count.gameObject.AddComponent<LayoutElement>();
+                countLayout.minWidth = 100f;
+                countLayout.preferredWidth = 100f;
+                countLayout.minHeight = 40f;
+                countLayout.preferredHeight = 40f;
+                count.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                count.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                count.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 count.color = new Color(0.78f, 0.7f, 1f);
             }
         }
