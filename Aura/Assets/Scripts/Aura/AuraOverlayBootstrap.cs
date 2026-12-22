@@ -843,14 +843,13 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             PlayerPrefs.SetString(AuraPhraseKey, auraPhrase);
             PlayerPrefs.Save();
 
-            // A new connection starts a clean transcript for the Topics tab.
-            streamChatMessages.Clear();
-            RefreshChatTopics();
-
             // Finish the previous receive loop before starting another socket.
             if (cancellation != null)
                 await StopChatAsync(false);
 
+            // A new connection starts a clean transcript after the old receive loop has stopped.
+            streamChatMessages.Clear();
+            RefreshChatTopics();
             cancellation = new CancellationTokenSource();
             isConnecting = true;
             joinRequested = false;
