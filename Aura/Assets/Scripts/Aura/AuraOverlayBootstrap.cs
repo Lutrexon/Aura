@@ -536,7 +536,6 @@ namespace Aura
                 }
             }
             catch (Exception ex) { Debug.LogWarning("Aura avatar load failed: " + ex.Message); }
-            catch (Exception ex) { Debug.LogWarning("Aura avatar load failed: " + ex.Message); }
             finally
             {
                 avatarRequests.Remove(userId);
