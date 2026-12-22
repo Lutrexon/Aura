@@ -1716,9 +1716,17 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             CreateLabInfoCard(auraLabDetailCardsRoot, title.ToUpperInvariant(), "✦  AURA LAB  /  LIVE", new Color(0.48f, 0.30f, 0.78f, 1f), 34);
             CreateLabInfoCard(auraLabDetailCardsRoot, "О ЧЁМ ЭТОТ МОДУЛЬ", description, new Color(0.20f, 0.14f, 0.31f, 1f), 74);
             var lines = (detail ?? "Нет данных").Split(new[] { '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+            RectTransform metricParent = auraLabDetailCardsRoot;
             if (selectedLabPage == 49)
             {
-                CreateLabInfoCard(auraLabDetailCardsRoot, "КАК ЧИТАТЬ НАСТРОЕНИЕ", "Это оценка текста, а не мыслей зрителей. Похвала бывает ироничной, критика — конструктивной, короткая фраза без контекста неоднозначна. Не используй эти цифры как автоматическое основание для бана или тайм-аута.", new Color(0.28f, 0.20f, 0.42f, 1f), 104);
+                var gridObject = new GameObject("Mood Metrics Grid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
+                gridObject.transform.SetParent(auraLabDetailCardsRoot, false);
+                metricParent = gridObject.GetComponent<RectTransform>();
+                var grid = gridObject.GetComponent<GridLayoutGroup>();
+                grid.cellSize = new Vector2(280, 82); grid.spacing = new Vector2(10, 10);
+                grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 2;
+                grid.childAlignment = TextAnchor.UpperCenter;
+                gridObject.GetComponent<LayoutElement>().preferredHeight = Mathf.Ceil(lines.Length / 2f) * 92f;
             }
             for (int i = 0; i < lines.Length; i++)
             {
@@ -1727,8 +1735,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                 int separator = line.IndexOf(':');
                 string metricTitle = separator > 0 ? line.Substring(0, separator).Trim() : (i == 0 ? "СИГНАЛ" : "ПОКАЗАТЕЛЬ");
                 string metricValue = separator > 0 ? line.Substring(separator + 1).Trim() : line;
-                CreateLabInfoCard(auraLabDetailCardsRoot, metricTitle.ToUpperInvariant(), metricValue, new Color(0.105f, 0.08f, 0.17f, 1f), 64);
+                CreateLabInfoCard(metricParent, metricTitle.ToUpperInvariant(), metricValue, new Color(0.105f, 0.08f, 0.17f, 1f), 82);
             }
+            if (selectedLabPage == 49)
+                CreateLabInfoCard(auraLabDetailCardsRoot, "КАК ЧИТАТЬ НАСТРОЕНИЕ", "Это оценка текста, а не мыслей зрителей. Похвала бывает ироничной, критика — конструктивной, короткая фраза без контекста неоднозначна. Не используй эти цифры как автоматическое основание для бана или тайм-аута.", new Color(0.28f, 0.20f, 0.42f, 1f), 104);
             CreateLabInfoCard(auraLabDetailCardsRoot, "СЕССИЯ", "Данные текущей сессии · сбрасываются при перезапуске.", new Color(0.15f, 0.105f, 0.23f, 1f), 54);
             Canvas.ForceUpdateCanvases();
         }
