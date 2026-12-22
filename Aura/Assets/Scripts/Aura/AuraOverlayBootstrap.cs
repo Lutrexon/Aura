@@ -2011,6 +2011,17 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             if (evidence.Count > 30) evidence.RemoveAt(0);
             RefreshShameCorner(); SavePersistentData();
         }
+        private void AmnestyShameEntry(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            shameFalsePositives.Add(key);
+            shameReasons.Remove(key); shameDisplayNames.Remove(key); shameUserIds.Remove(key); shameCounts.Remove(key); shameCategories.Remove(key); shameEvidence.Remove(key); shameSentiments.Remove(key);
+            lastUserMessages.Remove(key); repeatedUserMessages.Remove(key);
+            SavePersistentData(); RefreshShameCorner();
+            if (shameDossierPanel != null) { Destroy(shameDossierPanel); shameDossierPanel = null; }
+            SetStatus("Амнистия применена: запись удалена из Угла позора.");
+        }
+
         private void RefreshShameCorner()
         {
             if (shameCornerRowsRoot == null) return;
@@ -2194,6 +2205,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             var evidenceTitle = MakeText(panel.transform, "УЛИКИ / СООБЩЕНИЯ", 13, FontStyle.Bold,
                 new Vector2(18, -322), new Vector2(400, 22), TextAnchor.MiddleLeft);
             evidenceTitle.color = accent;
+            var pardonButton = MakeButton(panel.transform, "АМНИСТИЯ / ОШИБКА", Vector2.zero, new Vector2(190, 30), () => AmnestyShameEntry(key));
+            var pardonRect = pardonButton.GetComponent<RectTransform>(); pardonRect.anchorMin = new Vector2(1, 1); pardonRect.anchorMax = new Vector2(1, 1); pardonRect.pivot = new Vector2(1, 1); pardonRect.anchoredPosition = new Vector2(-18, -316);
+            pardonButton.GetComponent<Image>().color = new Color(0.16f, 0.32f, 0.24f, 1f);
             var viewportObject = new GameObject("Evidence Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
             viewportObject.transform.SetParent(panel.transform, false);
             var viewport = viewportObject.GetComponent<RectTransform>();
@@ -2224,6 +2238,10 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
                     string time = parts.Length > 0 ? parts[0] : "";
                     string signal = parts.Length > 1 ? parts[1] : badge;
                     string message = parts.Length > 2 ? parts[2] : raw;
+                    if (signal == "wall" || signal == "link" || signal == "spam" || signal == "caps" || signal == "toxic" || signal == "promo" || signal == "scam" || signal == "copy" || signal == "provoker" || signal == "bait" || signal == "harassment" || signal == "troll" || signal == "spoiler" || signal == "backseat" || signal == "demand" || signal == "privilege" || signal == "offplatform" || signal == "command" || signal == "emoteflood")
+                    {
+                        string readable, readableIcon; Color readableAccent, readableColor; GetShameCategoryStyle(signal, out readable, out readableIcon, out readableAccent, out readableColor); signal = readable;
+                    }
                     Color cardAccent = accent;
                     var evidenceCard = new GameObject("Evidence Card " + i, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
                     evidenceCard.transform.SetParent(contentObject.transform, false);
