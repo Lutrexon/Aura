@@ -1991,7 +1991,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             else repeatedUserMessages[key] = 0;
             repeats++; lastUserMessages[key] = value; repeatedUserMessages[key] = repeats;
             bool is42Only = System.Text.RegularExpressions.Regex.IsMatch(value, @"^42(?:\s+42)*$");
-            if (is42Only && repeats >= 4) return "spam";
+            int repeated42Tokens = is42Only ? System.Text.RegularExpressions.Regex.Matches(value, @"(?<!\S)42(?!\S)").Count : 0;
+            if (is42Only && (repeated42Tokens >= 4 || repeats >= 4)) return "spam";
             if (!is42Only && repeats >= 3) return "spam";
             int letters = 0, upper = 0;
             for (int i = 0; i < value.Length; i++) if (char.IsLetter(value[i])) { letters++; if (char.IsUpper(value[i])) upper++; }
