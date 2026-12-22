@@ -105,6 +105,7 @@ namespace Aura
         private Text auraProgressText;
         private Image auraProgressFill;
         private float auraProgressTarget;
+        private Sprite auraProgressSprite;
         private GameObject connectionTabContent;
         private GameObject phrasesChatTabContent;
         private Image connectionTabImage;
@@ -167,7 +168,12 @@ namespace Aura
             }
 
             if (auraProgressFill != null)
-                auraProgressFill.fillAmount = Mathf.MoveTowards(auraProgressFill.fillAmount, auraProgressTarget, Time.unscaledDeltaTime * 0.85f);
+                float nextFill = Mathf.MoveTowards(auraProgressFill.fillAmount, auraProgressTarget, Time.unscaledDeltaTime * 1.35f);
+                if (!Mathf.Approximately(auraProgressFill.fillAmount, nextFill))
+                {
+                    auraProgressFill.fillAmount = nextFill;
+                    auraProgressFill.SetVerticesDirty();
+                }
 
             while (mainThreadQueue.TryDequeue(out var action))
                 action?.Invoke();
@@ -277,20 +283,40 @@ namespace Aura
             evolutionTitle.color = new Color(0.78f, 0.58f, 1f);
             auraStageText = MakeText(evolutionPanel.transform, "🐾 Начинающий", 24, FontStyle.Bold, new Vector2(18, -90), new Vector2(484, 150), TextAnchor.MiddleCenter);
 MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО РАНГА", 12, FontStyle.Bold, new Vector2(18, -252), new Vector2(484, 26), TextAnchor.MiddleCenter);
-            var progressBackground = new GameObject("Aura XP Bar Background", typeof(RectTransform), typeof(Image));
-            progressBackground.transform.SetParent(evolutionPanel.transform, false);
-            var progressBackgroundRect = progressBackground.GetComponent<RectTransform>();
-            progressBackgroundRect.anchorMin = new Vector2(0, 1); progressBackgroundRect.anchorMax = new Vector2(0, 1); progressBackgroundRect.pivot = new Vector2(0, 1);
-            progressBackgroundRect.anchoredPosition = new Vector2(34, -282); progressBackgroundRect.sizeDelta = new Vector2(452, 18);
-            progressBackground.GetComponent<Image>().color = new Color(0.10f, 0.075f, 0.17f, 1f);
+            // Filled UI Images need an explicit sprite so Unity can generate the fill mesh.
+            auraProgressSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 100f);
+            auraProgressSprite.name = "Aura Progress White Sprite";
+
+            var progressTrackObject = new GameObject("Aura XP Bar Track", typeof(RectTransform), typeof(Image));
+            progressTrackObject.transform.SetParent(evolutionPanel.transform, false);
+            var progressTrackRect = progressTrackObject.GetComponent<RectTransform>();
+            progressTrackRect.anchorMin = new Vector2(0, 1);
+            progressTrackRect.anchorMax = new Vector2(0, 1);
+            progressTrackRect.pivot = new Vector2(0, 1);
+            progressTrackRect.anchoredPosition = new Vector2(34, -282);
+            progressTrackRect.sizeDelta = new Vector2(452, 18);
+            var trackImage = progressTrackObject.GetComponent<Image>();
+            trackImage.sprite = auraProgressSprite;
+            trackImage.type = Image.Type.Simple;
+            trackImage.color = new Color(0.102f, 0.086f, 0.188f, 1f); // #1a1630
+            trackImage.raycastTarget = false;
+
             var progressFillObject = new GameObject("Aura XP Bar Fill", typeof(RectTransform), typeof(Image));
-            progressFillObject.transform.SetParent(progressBackground.transform, false);
+            progressFillObject.transform.SetParent(progressTrackObject.transform, false);
             var progressFillRect = progressFillObject.GetComponent<RectTransform>();
-            progressFillRect.anchorMin = Vector2.zero; progressFillRect.anchorMax = Vector2.one; progressFillRect.pivot = new Vector2(0.5f, 0.5f);
-            progressFillRect.offsetMin = Vector2.zero; progressFillRect.offsetMax = Vector2.zero;
+            progressFillRect.anchorMin = Vector2.zero;
+            progressFillRect.anchorMax = Vector2.one;
+            progressFillRect.pivot = new Vector2(0.5f, 0.5f);
+            progressFillRect.offsetMin = Vector2.zero;
+            progressFillRect.offsetMax = Vector2.zero;
             auraProgressFill = progressFillObject.GetComponent<Image>();
-            auraProgressFill.type = Image.Type.Filled; auraProgressFill.fillMethod = Image.FillMethod.Horizontal; auraProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
-            auraProgressFill.fillAmount = 0f; auraProgressFill.color = new Color(0.545f, 0.361f, 0.965f, 1f);
+            auraProgressFill.sprite = auraProgressSprite;
+            auraProgressFill.type = Image.Type.Filled;
+            auraProgressFill.fillMethod = Image.FillMethod.Horizontal;
+            auraProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            auraProgressFill.fillAmount = 0f;
+            auraProgressFill.color = new Color(0.545f, 0.361f, 0.965f, 1f); // #8b5cf6
+            auraProgressFill.raycastTarget = false;
             auraProgressText = MakeText(evolutionPanel.transform, "0 / 10 XP до следующего ранга", 12, FontStyle.Bold, new Vector2(18, -304), new Vector2(484, 22), TextAnchor.MiddleCenter);
 
         }
