@@ -58,6 +58,9 @@ namespace Aura
         private Text statusText;
         private Text auraText;
         private Text chatText;
+        private RectTransform chatRowsRoot;
+        private ScrollRect chatScroll;
+        private readonly Dictionary<string, Sprite> avatarCache = new Dictionary<string, Sprite>();
         private Text achievementText;
         private int aura;
         private bool isConnecting;
@@ -112,11 +115,23 @@ namespace Aura
             MakeButton(panel.transform, "Стоп", new Vector2(396, -202), new Vector2(148, 36), StopChat);
             achievementText = MakeText(panel.transform, "", 18, FontStyle.Bold, new Vector2(16, -204), new Vector2(360, 34), TextAnchor.MiddleLeft);
             MakeText(panel.transform, "Сообщения Twitch", 17, FontStyle.Bold, new Vector2(16, -246), new Vector2(520, 30), TextAnchor.MiddleLeft);
-            chatText = MakeText(panel.transform, "", 14, FontStyle.Normal, new Vector2(16, -280), new Vector2(520, 350), TextAnchor.UpperLeft);
-            chatText.supportRichText = true;
-            chatText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            chatText.verticalOverflow = VerticalWrapMode.Truncate;
-            chatText.color = new Color(0.88f, 0.89f, 0.94f);
+            var scrollObject = new GameObject("Chat Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
+            scrollObject.transform.SetParent(panel.transform, false);
+            var scrollRect = scrollObject.GetComponent<RectTransform>();
+            scrollRect.anchorMin = new Vector2(0, 1); scrollRect.anchorMax = new Vector2(0, 1); scrollRect.pivot = new Vector2(0, 1);
+            scrollRect.anchoredPosition = new Vector2(16, -280); scrollRect.sizeDelta = new Vector2(520, 340);
+            scrollObject.GetComponent<Image>().color = new Color(0.08f, 0.085f, 0.12f, 1f);
+            scrollObject.GetComponent<Mask>().showMaskGraphic = false;
+            var contentObject = new GameObject("Messages", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObject.transform.SetParent(scrollObject.transform, false);
+            chatRowsRoot = contentObject.GetComponent<RectTransform>();
+            chatRowsRoot.anchorMin = new Vector2(0, 1); chatRowsRoot.anchorMax = new Vector2(1, 1); chatRowsRoot.pivot = new Vector2(0.5f, 1);
+            chatRowsRoot.anchoredPosition = Vector2.zero; chatRowsRoot.sizeDelta = Vector2.zero;
+            var layout = contentObject.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(6, 6, 6, 6); layout.spacing = 5; layout.childControlHeight = true; layout.childControlWidth = true; layout.childForceExpandHeight = false; layout.childForceExpandWidth = true;
+            contentObject.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            chatScroll = scrollObject.GetComponent<ScrollRect>();
+            chatScroll.content = chatRowsRoot; chatScroll.viewport = scrollRect; chatScroll.horizontal = false; chatScroll.vertical = true; chatScroll.movementType = ScrollRect.MovementType.Clamped;
             MakeText(panel.transform, "F1 — скрыть/показать панель. Сбор ауры продолжится в фоне.", 12, FontStyle.Italic, new Vector2(16, -625), new Vector2(520, 20), TextAnchor.MiddleLeft);
         }
 
@@ -308,7 +323,8 @@ namespace Aura
             var safeName = EscapeRichText(displayName);
             var safeMessage = EscapeRichText(message);
             var coloredName = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
-            mainThreadQueue.Enqueue(() => AppendChat((badges.Length > 0 ? badges + " " : "") + coloredName + ": " + safeMessage));
+            string userId = tags.ContainsKey("user-id") ? tags["user-id"] : "";
+            mainThreadQueue.Enqueue(() => AddChatMessage(displayName, color, badges, message, userId));
             if (message.IndexOf("+1000 аура", StringComparison.OrdinalIgnoreCase) >= 0)
                 mainThreadQueue.Enqueue(AddAura);
         }
@@ -429,6 +445,65 @@ namespace Aura
         {
             return (value ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
+
+
+        private void AddChatMessage(string displayName, string color, string badges, string message, string userId)
+        {
+            if (chatRowsRoot == null) return;
+            var row = new GameObject("Chat Message", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(chatRowsRoot, false);
+            var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
+            rowLayout.spacing = 8; rowLayout.childAlignment = TextAnchor.MiddleLeft; rowLayout.childControlHeight = true; rowLayout.childControlWidth = false; rowLayout.childForceExpandHeight = false; rowLayout.childForceExpandWidth = false;
+            row.GetComponent<LayoutElement>().minHeight = 42;
+            var avatarObject = new GameObject("Avatar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            avatarObject.transform.SetParent(row.transform, false);
+            var avatarLayout = avatarObject.GetComponent<LayoutElement>(); avatarLayout.minWidth = 34; avatarLayout.minHeight = 34; avatarLayout.preferredWidth = 34; avatarLayout.preferredHeight = 34;
+            avatarObject.GetComponent<Image>().color = new Color(0.22f, 0.22f, 0.28f, 1f);
+            if (!string.IsNullOrEmpty(userId) && avatarCache.ContainsKey(userId)) avatarObject.GetComponent<Image>().sprite = avatarCache[userId];
+            var textObject = new GameObject("Message", typeof(RectTransform), typeof(Text), typeof(LayoutElement));
+            textObject.transform.SetParent(row.transform, false);
+            var messageText = textObject.GetComponent<Text>();
+            messageText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); messageText.fontSize = 14; messageText.supportRichText = true;
+            messageText.horizontalOverflow = HorizontalWrapMode.Wrap; messageText.verticalOverflow = VerticalWrapMode.Overflow;
+            messageText.color = new Color(0.9f, 0.9f, 0.94f);
+            string safeName = EscapeRichText(displayName), safeBody = EscapeRichText(message);
+            string nameMarkup = IsHexColor(color) ? "<color=" + color + ">" + safeName + "</color>" : safeName;
+            messageText.text = (string.IsNullOrEmpty(badges) ? "" : "<b>" + EscapeRichText(badges) + "</b> ") + "<b>" + nameMarkup + "</b>: " + safeBody;
+            var textLayout = textObject.GetComponent<LayoutElement>(); textLayout.flexibleWidth = 1; textLayout.minWidth = 100;
+            if (!string.IsNullOrEmpty(userId) && !avatarCache.ContainsKey(userId)) _ = LoadAvatar(userId, avatarObject.GetComponent<Image>());
+            if (chatRowsRoot.childCount > 60) Destroy(chatRowsRoot.GetChild(0).gameObject);
+            Canvas.ForceUpdateCanvases();
+            chatScroll.verticalNormalizedPosition = 0f;
+        }
+
+        private async Task LoadAvatar(string userId, Image target)
+        {
+            try
+            {
+                using (var request = UnityWebRequest.Get("https://api.twitch.tv/helix/users?id=" + UnityWebRequest.EscapeURL(userId)))
+                {
+                    request.SetRequestHeader("Client-Id", TwitchClientId);
+                    request.SetRequestHeader("Authorization", "Bearer " + accessToken);
+                    await request.SendWebRequest();
+                    if (request.result != UnityWebRequest.Result.Success) return;
+                    var response = JsonUtility.FromJson<TwitchUsersResponse>(request.downloadHandler.text);
+                    if (response == null || response.data == null || response.data.Length == 0 || string.IsNullOrEmpty(response.data[0].profile_image_url)) return;
+                    using (var imageRequest = UnityWebRequestTexture.GetTexture(response.data[0].profile_image_url))
+                    {
+                        await imageRequest.SendWebRequest();
+                        if (imageRequest.result != UnityWebRequest.Result.Success) return;
+                        var texture = DownloadHandlerTexture.GetContent(imageRequest);
+                        var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                        avatarCache[userId] = sprite;
+                        if (target != null) target.sprite = sprite;
+                    }
+                }
+            }
+            catch (Exception ex) { Debug.LogWarning("Aura avatar load failed: " + ex.Message); }
+        }
+
+        [Serializable] private class TwitchUsersResponse { public TwitchUserData[] data; }
+        [Serializable] private class TwitchUserData { public string profile_image_url; }
 
         private void AddAura()
         {
