@@ -41,7 +41,7 @@ namespace Aura
         private const string DefaultChannelUrl = "https://www.twitch.tv/popout/lui_trix/chat?popout=";
         private const string TwitchWebSocketUrl = "wss://irc-ws.chat.twitch.tv:443";
         private const string TwitchClientId = "ew9j2rbmn2z50313b6nue0veqaw679";
-        private const string RedirectUri = "http://localhost:3000/";
+        private const string RedirectUri = "http://localhost:3000";
         private const string AccessTokenKey = "Aura.Twitch.AccessToken";
         private const string LoginKey = "Aura.Twitch.Login";
 
@@ -105,7 +105,6 @@ namespace Aura
             title.color = new Color(0.72f, 0.55f, 1f);
 
             auraText = MakeText(panel.transform, "Аура: 0", 25, FontStyle.Bold, new Vector2(16, -64), new Vector2(520, 42), TextAnchor.MiddleLeft);
-            statusText = MakeText(panel.transform, "Отключено", 15, FontStyle.Normal, new Vector2(16, -108), new Vector2(520, 28), TextAnchor.MiddleLeft);
             MakeButton(panel.transform, "Войти через Twitch", new Vector2(16, -110), new Vector2(220, 36), BeginTwitchLogin);
             statusText = MakeText(panel.transform, "Не авторизован", 14, FontStyle.Normal, new Vector2(246, -110), new Vector2(298, 36), TextAnchor.MiddleLeft);
             channelInput = MakeInput(panel.transform, DefaultChannelUrl, new Vector2(16, -154), new Vector2(370, 42));
@@ -296,7 +295,8 @@ namespace Aura
             var tags = ParseIrcTags(line);
             var marker = line.IndexOf(" PRIVMSG ", StringComparison.Ordinal);
             if (marker < 0) return;
-            var userStart = line.StartsWith(":") ? 1 : 0;
+            var prefixStart = line.StartsWith("@", StringComparison.Ordinal) ? line.IndexOf(" :", StringComparison.Ordinal) + 2 : (line.StartsWith(":") ? 1 : 0);
+            var userStart = prefixStart > 1 ? prefixStart : 1;
             var userEnd = line.IndexOf('!', userStart);
             var bodyStart = line.IndexOf(" :", marker, StringComparison.Ordinal);
             if (userEnd <= userStart || bodyStart < 0) return;
@@ -335,7 +335,7 @@ namespace Aura
                     + "&redirect_uri=" + Uri.EscapeDataString(RedirectUri) + "&scope=chat%3Aread&state=" + Uri.EscapeDataString(state)
                     + "&code_challenge=" + Uri.EscapeDataString(challenge) + "&code_challenge_method=S256";
                 listener = new HttpListener();
-                listener.Prefixes.Add(RedirectUri);
+                listener.Prefixes.Add(RedirectUri + "/");
                 listener.Start();
                 Application.OpenURL(authUrl);
                 var contextTask = listener.GetContextAsync();
