@@ -1398,8 +1398,8 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             drag.canvas = canvas;
 
             auraLabBodyRect = MakePanel(auraLabPanel.transform, "Aura Lab Content", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -72), new Vector2(0, 630), new Color(0, 0, 0, 0)).GetComponent<RectTransform>();
-            auraLabBodyRect.anchorMin = new Vector2(0, 1); auraLabBodyRect.anchorMax = new Vector2(1, 1);
-            auraLabBodyRect.pivot = new Vector2(0, 1); auraLabBodyRect.anchoredPosition = new Vector2(0, -72); auraLabBodyRect.sizeDelta = new Vector2(0, -82);
+            auraLabBodyRect.anchorMin = Vector2.zero; auraLabBodyRect.anchorMax = Vector2.one;
+            auraLabBodyRect.pivot = new Vector2(0.5f, 0.5f); auraLabBodyRect.offsetMin = new Vector2(12, 12); auraLabBodyRect.offsetMax = new Vector2(-12, -72);
 
             var navObject = new GameObject("Lab Navigation", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(ScrollRect));
             navObject.transform.SetParent(auraLabBodyRect, false);
@@ -1448,6 +1448,9 @@ MakeText(evolutionPanel.transform, "ПРОГРЕСС ДО СЛЕДУЮЩЕГО �
             auraLabDetailText.resizeTextMinSize = 12; auraLabDetailText.resizeTextMaxSize = 16;
 
             var resizeHandle = MakeButton(auraLabPanel.transform, "◢", new Vector2(936, -680), new Vector2(32, 30), () => { });
+            var resizeRect = resizeHandle.GetComponent<RectTransform>();
+            resizeRect.anchorMin = new Vector2(1, 0); resizeRect.anchorMax = new Vector2(1, 0); resizeRect.pivot = new Vector2(1, 0);
+            resizeRect.anchoredPosition = new Vector2(-12, 12);
             var resize = resizeHandle.AddComponent<AuraLabWindowResize>();
             resize.target = auraLabWindowRect;
             resize.canvas = canvas;
