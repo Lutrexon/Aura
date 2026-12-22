@@ -212,22 +212,25 @@ namespace Aura
                 await SendLine("NICK justinfan" + UnityEngine.Random.Range(10000, 99999), token);
                 await SendLine("CAP REQ :twitch.tv/commands", token);
                 await SendLine("JOIN #" + currentChannel, token);
-                mainThreadQueue.Enqueue(() => { isConnecting = false; isConnected = true; SetStatus("Подключено к #" + currentChannel); });
+                mainThreadQueue.Enqueue(() => SetStatus("Запрос на вход в #" + currentChannel + " отправлен. Жду подтверждение Twitch…"));
 
                 var buffer = new byte[4096];
+                var chars = new char[Encoding.UTF8.GetMaxCharCount(buffer.Length)];
+                var decoder = Encoding.UTF8.GetDecoder();
                 var pending = new StringBuilder();
                 while (!token.IsCancellationRequested && socket.State == WebSocketState.Open)
                 {
                     var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token);
                     if (result.MessageType == WebSocketMessageType.Close) break;
-                    pending.Append(Encoding.UTF8.GetString(buffer, 0, result.Count));
+                    int charCount = decoder.GetChars(buffer, 0, result.Count, chars, 0, false);
+                    pending.Append(chars, 0, charCount);
                     var data = pending.ToString();
                     int newline;
                     while ((newline = data.IndexOf("\r\n", StringComparison.Ordinal)) >= 0)
                     {
                         var line = data.Substring(0, newline);
                         data = data.Substring(newline + 2);
-                        HandleIrcLine(line, token);
+                        await HandleIrcLine(line, token);
                     }
                     pending.Clear();
                     pending.Append(data);
@@ -252,13 +255,26 @@ namespace Aura
             await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, token);
         }
 
-        private void HandleIrcLine(string line, CancellationToken token)
+        private async Task HandleIrcLine(string line, CancellationToken token)
         {
             if (line.StartsWith("PING", StringComparison.Ordinal))
             {
-                _ = SendLine("PONG :tmi.twitch.tv", token);
+                var payload = line.Length > 5 ? line.Substring(5) : ":tmi.twitch.tv";
+                await SendLine("PONG " + payload, token);
                 return;
             }
+
+            if (line.IndexOf(" 001 ", StringComparison.Ordinal) >= 0)
+                mainThreadQueue.Enqueue(() => SetStatus("Twitch авторизовал соединение. Ожидаю вход в чат…"));
+
+            if (line.IndexOf(" JOIN #" + currentChannel, StringComparison.OrdinalIgnoreCase) >= 0)
+                mainThreadQueue.Enqueue(() => { isConnecting = false; isConnected = true; SetStatus("Подключено к #" + currentChannel); });
+
+            if (line.IndexOf(" NOTICE ", StringComparison.Ordinal) >= 0 || line.IndexOf("Login authentication failed", StringComparison.OrdinalIgnoreCase) >= 0)
+                mainThreadQueue.Enqueue(() => { AppendChat("Twitch: " + line); SetStatus("Ответ Twitch: " + line); });
+
+            if (line.IndexOf(" RECONNECT", StringComparison.Ordinal) >= 0)
+                mainThreadQueue.Enqueue(() => SetStatus("Twitch просит переподключиться. Нажми Стоп, затем Старт."));
 
             var marker = line.IndexOf(" PRIVMSG ", StringComparison.Ordinal);
             if (marker < 0) return;
